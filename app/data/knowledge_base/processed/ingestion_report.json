@@ -1,0 +1,41 @@
+{
+    "corpus_name": "NexusFlow Synthetic Internal Knowledge Corpus",
+    "corpus_version": "1.0",
+    "documents_processed": 4,
+    "chunks_created": 31,
+    "chunking_configuration": {
+        "max_body_characters": 1800,
+        "overlap_characters": 200
+    },
+    "documents": [
+        {
+            "document_id": "NXF-ACCT-GUIDE-001",
+            "title": "Account Management Guidelines",
+            "source_file": "account_management_guidelines.md",
+            "classification": "internal",
+            "chunks_created": 8
+        },
+        {
+            "document_id": "NXF-PRICE-POL-001",
+            "title": "Pricing and Discount Approval Policy",
+            "source_file": "pricing_and_discount_policy.md",
+            "classification": "confidential_internal",
+            "chunks_created": 7
+        },
+        {
+            "document_id": "NXF-SALES-POL-001",
+            "title": "Sales Operating Policy",
+            "source_file": "sales_operating_policy.md",
+            "classification": "internal",
+            "chunks_created": 7
+        },
+        {
+            "document_id": "NXF-SALES-PLAY-001",
+            "title": "Sales Execution Playbook",
+            "source_file": "sales_playbook.md",
+            "classification": "internal",
+            "chunks_created": 9
+        }
+    ],
+    "output_file": "/Users/rohityadav/rohit/study_material/fast_api/app/data/knowledge_base/processed/chunks.jsonl"
+}

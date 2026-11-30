@@ -1,0 +1,9 @@
+{
+    "status": "completed",
+    "source_chunks": 31,
+    "records_written": 31,
+    "embedding_model": "text-embedding-3-small",
+    "embedding_dimensions": 1536,
+    "batch_size": 32,
+    "embedding_input_tokens": 3632
+}
