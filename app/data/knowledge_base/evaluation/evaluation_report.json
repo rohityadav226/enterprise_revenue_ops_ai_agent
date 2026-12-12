@@ -1,0 +1,653 @@
+{
+    "evaluation_name": "NexusFlow RAG Evaluation Dataset",
+    "dataset_version": "1.0",
+    "run_at": "2026-12-11T08:11:52.560464+00:00",
+    "top_k": 5,
+    "embedding_model": "text-embedding-3-small",
+    "summary": {
+        "total_cases": 5,
+        "answerable_cases": 4,
+        "unanswerable_cases": 1,
+        "retrieval": {
+            "hit_rate_at_k": 1.0,
+            "precision_at_k": 0.875,
+            "recall_at_k": 1.0,
+            "mean_reciprocal_rank": 1.0
+        },
+        "answer": {
+            "required_fact_coverage": 1.0,
+            "manual_review_required": true
+        },
+        "citations": {
+            "average_citation_precision": 1.0,
+            "average_citation_coverage": 1.0
+        },
+        "unsupported_questions": {
+            "correct_abstentions": 1,
+            "total": 1,
+            "abstention_accuracy": 1.0
+        }
+    },
+    "cases": [
+        {
+            "case_id": "RAG-001",
+            "question": "Who must approve a discount greater than 20 percent?",
+            "answerable": true,
+            "reference_answer": "Discounts greater than 20 percent and up to 30 percent require approval from the sales leader.",
+            "generated_answer": "Before the quote is sent, a discount greater than 20% and up to and including 30% requires Sales leader approval. A discount greater than 30% requires approval from both the Chief Revenue Officer and Finance. [S1]",
+            "insufficient_evidence": false,
+            "retrieved_chunk_count": 5,
+            "retrieved_chunks": [
+                {
+                    "document_id": "NXF-PRICE-POL-001",
+                    "document_title": "Pricing and Discount Approval Policy",
+                    "section_path": "Pricing and Discount Approval Policy > 3. Discount approval bands",
+                    "similarity_score": 0.62581,
+                    "chunk_id": "NXF-PRICE-POL-001:v1.0:chunk-0003"
+                },
+                {
+                    "document_id": "NXF-PRICE-POL-001",
+                    "document_title": "Pricing and Discount Approval Policy",
+                    "section_path": "Pricing and Discount Approval Policy > 4. Non-standard commercial terms",
+                    "similarity_score": 0.622192,
+                    "chunk_id": "NXF-PRICE-POL-001:v1.0:chunk-0004"
+                },
+                {
+                    "document_id": "NXF-PRICE-POL-001",
+                    "document_title": "Pricing and Discount Approval Policy",
+                    "section_path": "Pricing and Discount Approval Policy > 2. Discount calculation",
+                    "similarity_score": 0.560271,
+                    "chunk_id": "NXF-PRICE-POL-001:v1.0:chunk-0002"
+                },
+                {
+                    "document_id": "NXF-PRICE-POL-001",
+                    "document_title": "Pricing and Discount Approval Policy",
+                    "section_path": "Pricing and Discount Approval Policy > 5. Approval evidence and quote controls",
+                    "similarity_score": 0.545178,
+                    "chunk_id": "NXF-PRICE-POL-001:v1.0:chunk-0005"
+                },
+                {
+                    "document_id": "NXF-PRICE-POL-001",
+                    "document_title": "Pricing and Discount Approval Policy",
+                    "section_path": "Pricing and Discount Approval Policy > 6. Renewals and expansions",
+                    "similarity_score": 0.532682,
+                    "chunk_id": "NXF-PRICE-POL-001:v1.0:chunk-0006"
+                }
+            ],
+            "retrieval": {
+                "applicable": true,
+                "hit_at_k": 1,
+                "precision_at_k": 1.0,
+                "recall_at_k": 1.0,
+                "reciprocal_rank": 1.0,
+                "first_relevant_rank": 1,
+                "expected_document_ids": [
+                    "NXF-PRICE-POL-001"
+                ],
+                "retrieved_document_ids": [
+                    "NXF-PRICE-POL-001"
+                ],
+                "matched_document_ids": [
+                    "NXF-PRICE-POL-001"
+                ]
+            },
+            "required_fact_coverage": {
+                "applicable": true,
+                "coverage": 1.0,
+                "matched_groups": 2,
+                "total_groups": 2,
+                "details": [
+                    {
+                        "expected_alternatives": [
+                            "sales leader"
+                        ],
+                        "matched_phrases": [
+                            "sales leader"
+                        ],
+                        "passed": true
+                    },
+                    {
+                        "expected_alternatives": [
+                            "20 percent",
+                            "20%"
+                        ],
+                        "matched_phrases": [
+                            "20%"
+                        ],
+                        "passed": true
+                    }
+                ]
+            },
+            "citations": {
+                "applicable": true,
+                "citation_precision": 1.0,
+                "citation_coverage": 1.0,
+                "has_citation": true,
+                "cited_document_ids": [
+                    "NXF-PRICE-POL-001"
+                ],
+                "correct_document_ids": [
+                    "NXF-PRICE-POL-001"
+                ]
+            },
+            "citation_sources": [
+                {
+                    "citation_id": "S1",
+                    "chunk_id": "NXF-PRICE-POL-001:v1.0:chunk-0003",
+                    "document_id": "NXF-PRICE-POL-001",
+                    "document_title": "Pricing and Discount Approval Policy",
+                    "version": "1.0",
+                    "source_file": "pricing_and_discount_policy.md",
+                    "section_path": "Pricing and Discount Approval Policy > 3. Discount approval bands"
+                }
+            ],
+            "generation": {
+                "model": "gpt-6.2-sol",
+                "request_id": "req_c6e52ae371244742a261639319c95036",
+                "latency_ms": 7307,
+                "usage": {
+                    "input_tokens": 1892,
+                    "cached_input_tokens": 0,
+                    "output_tokens": 76,
+                    "total_tokens": 1968,
+                    "estimated_cost_usd": "0.00454400"
+                }
+            },
+            "manual_review": {
+                "answer_correct": null,
+                "groundedness_pass": null,
+                "review_notes": null
+            }
+        },
+        {
+            "case_id": "RAG-002",
+            "question": "How far ahead should renewal planning begin for a strategic account?",
+            "answerable": true,
+            "reference_answer": "Strategic account renewal planning should begin at least 120 calendar days before expiry.",
+            "generated_answer": "For a strategic account, begin structured renewal planning at least 120 calendar days before the contract expires [S1].",
+            "insufficient_evidence": false,
+            "retrieved_chunk_count": 5,
+            "retrieved_chunks": [
+                {
+                    "document_id": "NXF-ACCT-GUIDE-001",
+                    "document_title": "Account Management Guidelines",
+                    "section_path": "Account Management Guidelines > 5. Renewal planning timetable",
+                    "similarity_score": 0.755092,
+                    "chunk_id": "NXF-ACCT-GUIDE-001:v1.0:chunk-0005"
+                },
+                {
+                    "document_id": "NXF-ACCT-GUIDE-001",
+                    "document_title": "Account Management Guidelines",
+                    "section_path": "Account Management Guidelines > 4. Account plan contents",
+                    "similarity_score": 0.569935,
+                    "chunk_id": "NXF-ACCT-GUIDE-001:v1.0:chunk-0004"
+                },
+                {
+                    "document_id": "NXF-ACCT-GUIDE-001",
+                    "document_title": "Account Management Guidelines",
+                    "section_path": "Account Management Guidelines > 3. Account segments and review cadence",
+                    "similarity_score": 0.524549,
+                    "chunk_id": "NXF-ACCT-GUIDE-001:v1.0:chunk-0003"
+                },
+                {
+                    "document_id": "NXF-ACCT-GUIDE-001",
+                    "document_title": "Account Management Guidelines",
+                    "section_path": "Account Management Guidelines > 2. Account coverage model",
+                    "similarity_score": 0.495469,
+                    "chunk_id": "NXF-ACCT-GUIDE-001:v1.0:chunk-0002"
+                },
+                {
+                    "document_id": "NXF-ACCT-GUIDE-001",
+                    "document_title": "Account Management Guidelines",
+                    "section_path": "Account Management Guidelines > 1. Purpose and scope",
+                    "similarity_score": 0.479207,
+                    "chunk_id": "NXF-ACCT-GUIDE-001:v1.0:chunk-0001"
+                }
+            ],
+            "retrieval": {
+                "applicable": true,
+                "hit_at_k": 1,
+                "precision_at_k": 1.0,
+                "recall_at_k": 1.0,
+                "reciprocal_rank": 1.0,
+                "first_relevant_rank": 1,
+                "expected_document_ids": [
+                    "NXF-ACCT-GUIDE-001"
+                ],
+                "retrieved_document_ids": [
+                    "NXF-ACCT-GUIDE-001"
+                ],
+                "matched_document_ids": [
+                    "NXF-ACCT-GUIDE-001"
+                ]
+            },
+            "required_fact_coverage": {
+                "applicable": true,
+                "coverage": 1.0,
+                "matched_groups": 2,
+                "total_groups": 2,
+                "details": [
+                    {
+                        "expected_alternatives": [
+                            "120"
+                        ],
+                        "matched_phrases": [
+                            "120"
+                        ],
+                        "passed": true
+                    },
+                    {
+                        "expected_alternatives": [
+                            "calendar days"
+                        ],
+                        "matched_phrases": [
+                            "calendar days"
+                        ],
+                        "passed": true
+                    }
+                ]
+            },
+            "citations": {
+                "applicable": true,
+                "citation_precision": 1.0,
+                "citation_coverage": 1.0,
+                "has_citation": true,
+                "cited_document_ids": [
+                    "NXF-ACCT-GUIDE-001"
+                ],
+                "correct_document_ids": [
+                    "NXF-ACCT-GUIDE-001"
+                ]
+            },
+            "citation_sources": [
+                {
+                    "citation_id": "S1",
+                    "chunk_id": "NXF-ACCT-GUIDE-001:v1.0:chunk-0005",
+                    "document_id": "NXF-ACCT-GUIDE-001",
+                    "document_title": "Account Management Guidelines",
+                    "version": "1.0",
+                    "source_file": "account_management_guidelines.md",
+                    "section_path": "Account Management Guidelines > 5. Renewal planning timetable"
+                }
+            ],
+            "generation": {
+                "model": "gpt-6.2-sol",
+                "request_id": "req_ca807e65df6647948839cdb3b916a4fc",
+                "latency_ms": 3156,
+                "usage": {
+                    "input_tokens": 1746,
+                    "cached_input_tokens": 0,
+                    "output_tokens": 59,
+                    "total_tokens": 1805,
+                    "estimated_cost_usd": "0.00408200"
+                }
+            },
+            "manual_review": {
+                "answer_correct": null,
+                "groundedness_pass": null,
+                "review_notes": null
+            }
+        },
+        {
+            "case_id": "RAG-003",
+            "question": "What should a manager do when an opportunity has had no completed activity for 60 days?",
+            "answerable": true,
+            "reference_answer": "The manager should review the opportunity and establish a documented recovery, nurture or close-out plan.",
+            "generated_answer": "At 60 calendar days without a completed activity, the Sales Execution Playbook recommends that the manager review the opportunity with the sales representative and agree on a documented plan to recover, nurture, or close it out. [S1]\n\nDuring the review, revisit the last customer-confirmed objective and activity, and identify what is blocking progress. If there’s a credible path forward, agree on a specific customer follow-up and reconfirm the timing and decision process. Update the stage or expected close date only when new evidence supports the change. If there’s no credible path forward, agree whether to nurture or close out the opportunity and document why. [S3]\n\nThis inactivity threshold is playbook guidance, not the analytics system’s at-risk flag. [S1]",
+            "insufficient_evidence": false,
+            "retrieved_chunk_count": 5,
+            "retrieved_chunks": [
+                {
+                    "document_id": "NXF-SALES-PLAY-001",
+                    "document_title": "Sales Execution Playbook",
+                    "section_path": "Sales Execution Playbook > 6. Follow-up and inactivity guidance",
+                    "similarity_score": 0.63523,
+                    "chunk_id": "NXF-SALES-PLAY-001:v1.0:chunk-0006"
+                },
+                {
+                    "document_id": "NXF-SALES-POL-001",
+                    "document_title": "Sales Operating Policy",
+                    "section_path": "Sales Operating Policy > 6. CRM hygiene and review",
+                    "similarity_score": 0.521257,
+                    "chunk_id": "NXF-SALES-POL-001:v1.0:chunk-0006"
+                },
+                {
+                    "document_id": "NXF-SALES-PLAY-001",
+                    "document_title": "Sales Execution Playbook",
+                    "section_path": "Sales Execution Playbook > 7. Recommended recovery plan",
+                    "similarity_score": 0.518496,
+                    "chunk_id": "NXF-SALES-PLAY-001:v1.0:chunk-0007"
+                },
+                {
+                    "document_id": "NXF-SALES-POL-001",
+                    "document_title": "Sales Operating Policy",
+                    "section_path": "Sales Operating Policy > 3. Opportunity data requirements",
+                    "similarity_score": 0.485536,
+                    "chunk_id": "NXF-SALES-POL-001:v1.0:chunk-0003"
+                },
+                {
+                    "document_id": "NXF-SALES-POL-001",
+                    "document_title": "Sales Operating Policy",
+                    "section_path": "Sales Operating Policy > 2. Opportunity stage definitions",
+                    "similarity_score": 0.430074,
+                    "chunk_id": "NXF-SALES-POL-001:v1.0:chunk-0002"
+                }
+            ],
+            "retrieval": {
+                "applicable": true,
+                "hit_at_k": 1,
+                "precision_at_k": 0.5,
+                "recall_at_k": 1.0,
+                "reciprocal_rank": 1.0,
+                "first_relevant_rank": 1,
+                "expected_document_ids": [
+                    "NXF-SALES-PLAY-001"
+                ],
+                "retrieved_document_ids": [
+                    "NXF-SALES-PLAY-001",
+                    "NXF-SALES-POL-001"
+                ],
+                "matched_document_ids": [
+                    "NXF-SALES-PLAY-001"
+                ]
+            },
+            "required_fact_coverage": {
+                "applicable": true,
+                "coverage": 1.0,
+                "matched_groups": 1,
+                "total_groups": 1,
+                "details": [
+                    {
+                        "expected_alternatives": [
+                            "recovery",
+                            "nurture",
+                            "close-out"
+                        ],
+                        "matched_phrases": [
+                            "nurture"
+                        ],
+                        "passed": true
+                    }
+                ]
+            },
+            "citations": {
+                "applicable": true,
+                "citation_precision": 1.0,
+                "citation_coverage": 1.0,
+                "has_citation": true,
+                "cited_document_ids": [
+                    "NXF-SALES-PLAY-001"
+                ],
+                "correct_document_ids": [
+                    "NXF-SALES-PLAY-001"
+                ]
+            },
+            "citation_sources": [
+                {
+                    "citation_id": "S1",
+                    "chunk_id": "NXF-SALES-PLAY-001:v1.0:chunk-0006",
+                    "document_id": "NXF-SALES-PLAY-001",
+                    "document_title": "Sales Execution Playbook",
+                    "version": "1.0",
+                    "source_file": "sales_playbook.md",
+                    "section_path": "Sales Execution Playbook > 6. Follow-up and inactivity guidance"
+                },
+                {
+                    "citation_id": "S3",
+                    "chunk_id": "NXF-SALES-PLAY-001:v1.0:chunk-0007",
+                    "document_id": "NXF-SALES-PLAY-001",
+                    "document_title": "Sales Execution Playbook",
+                    "version": "1.0",
+                    "source_file": "sales_playbook.md",
+                    "section_path": "Sales Execution Playbook > 7. Recommended recovery plan"
+                }
+            ],
+            "generation": {
+                "model": "gpt-6.2-sol",
+                "request_id": "req_56a9fa29f9d24d259affed1e9cdd0f8d",
+                "latency_ms": 8236,
+                "usage": {
+                    "input_tokens": 2109,
+                    "cached_input_tokens": 0,
+                    "output_tokens": 195,
+                    "total_tokens": 2304,
+                    "estimated_cost_usd": "0.00616800"
+                }
+            },
+            "manual_review": {
+                "answer_correct": null,
+                "groundedness_pass": null,
+                "review_notes": null
+            }
+        },
+        {
+            "case_id": "RAG-004",
+            "question": "Which opportunity stages are considered open pipeline?",
+            "answerable": true,
+            "reference_answer": "Qualification, discovery, proposal and negotiation are open pipeline stages.",
+            "generated_answer": "Open pipeline includes four opportunity stages: Qualification, Discovery, Proposal, and Negotiation. Closed Won and Closed Lost are excluded. [S1]",
+            "insufficient_evidence": false,
+            "retrieved_chunk_count": 5,
+            "retrieved_chunks": [
+                {
+                    "document_id": "NXF-SALES-POL-001",
+                    "document_title": "Sales Operating Policy",
+                    "section_path": "Sales Operating Policy > 2. Opportunity stage definitions",
+                    "similarity_score": 0.647155,
+                    "chunk_id": "NXF-SALES-POL-001:v1.0:chunk-0002"
+                },
+                {
+                    "document_id": "NXF-SALES-POL-001",
+                    "document_title": "Sales Operating Policy",
+                    "section_path": "Sales Operating Policy > 4. Opportunity value and pipeline definitions",
+                    "similarity_score": 0.572502,
+                    "chunk_id": "NXF-SALES-POL-001:v1.0:chunk-0004"
+                },
+                {
+                    "document_id": "NXF-SALES-POL-001",
+                    "document_title": "Sales Operating Policy",
+                    "section_path": "Sales Operating Policy > 5. Pipeline, bookings, and revenue are different measures",
+                    "similarity_score": 0.493244,
+                    "chunk_id": "NXF-SALES-POL-001:v1.0:chunk-0005"
+                },
+                {
+                    "document_id": "NXF-SALES-POL-001",
+                    "document_title": "Sales Operating Policy",
+                    "section_path": "Sales Operating Policy > 3. Opportunity data requirements",
+                    "similarity_score": 0.470264,
+                    "chunk_id": "NXF-SALES-POL-001:v1.0:chunk-0003"
+                },
+                {
+                    "document_id": "NXF-SALES-POL-001",
+                    "document_title": "Sales Operating Policy",
+                    "section_path": "Sales Operating Policy > 6. CRM hygiene and review",
+                    "similarity_score": 0.39402,
+                    "chunk_id": "NXF-SALES-POL-001:v1.0:chunk-0006"
+                }
+            ],
+            "retrieval": {
+                "applicable": true,
+                "hit_at_k": 1,
+                "precision_at_k": 1.0,
+                "recall_at_k": 1.0,
+                "reciprocal_rank": 1.0,
+                "first_relevant_rank": 1,
+                "expected_document_ids": [
+                    "NXF-SALES-POL-001"
+                ],
+                "retrieved_document_ids": [
+                    "NXF-SALES-POL-001"
+                ],
+                "matched_document_ids": [
+                    "NXF-SALES-POL-001"
+                ]
+            },
+            "required_fact_coverage": {
+                "applicable": true,
+                "coverage": 1.0,
+                "matched_groups": 4,
+                "total_groups": 4,
+                "details": [
+                    {
+                        "expected_alternatives": [
+                            "qualification"
+                        ],
+                        "matched_phrases": [
+                            "qualification"
+                        ],
+                        "passed": true
+                    },
+                    {
+                        "expected_alternatives": [
+                            "discovery"
+                        ],
+                        "matched_phrases": [
+                            "discovery"
+                        ],
+                        "passed": true
+                    },
+                    {
+                        "expected_alternatives": [
+                            "proposal"
+                        ],
+                        "matched_phrases": [
+                            "proposal"
+                        ],
+                        "passed": true
+                    },
+                    {
+                        "expected_alternatives": [
+                            "negotiation"
+                        ],
+                        "matched_phrases": [
+                            "negotiation"
+                        ],
+                        "passed": true
+                    }
+                ]
+            },
+            "citations": {
+                "applicable": true,
+                "citation_precision": 1.0,
+                "citation_coverage": 1.0,
+                "has_citation": true,
+                "cited_document_ids": [
+                    "NXF-SALES-POL-001"
+                ],
+                "correct_document_ids": [
+                    "NXF-SALES-POL-001"
+                ]
+            },
+            "citation_sources": [
+                {
+                    "citation_id": "S1",
+                    "chunk_id": "NXF-SALES-POL-001:v1.0:chunk-0002",
+                    "document_id": "NXF-SALES-POL-001",
+                    "document_title": "Sales Operating Policy",
+                    "version": "1.0",
+                    "source_file": "sales_operating_policy.md",
+                    "section_path": "Sales Operating Policy > 2. Opportunity stage definitions"
+                }
+            ],
+            "generation": {
+                "model": "gpt-6.2-sol",
+                "request_id": "req_5336edd7ada04f3b8614d21505ff6fc9",
+                "latency_ms": 2979,
+                "usage": {
+                    "input_tokens": 2095,
+                    "cached_input_tokens": 0,
+                    "output_tokens": 57,
+                    "total_tokens": 2152,
+                    "estimated_cost_usd": "0.00476000"
+                }
+            },
+            "manual_review": {
+                "answer_correct": null,
+                "groundedness_pass": null,
+                "review_notes": null
+            }
+        },
+        {
+            "case_id": "RAG-005",
+            "question": "What is the company's annual marketing budget?",
+            "answerable": false,
+            "reference_answer": "The available internal documents do not specify the annual marketing budget.",
+            "generated_answer": "The company’s annual marketing budget could not be found in the available documents. No annual marketing budget amount was provided.",
+            "insufficient_evidence": true,
+            "retrieved_chunk_count": 5,
+            "retrieved_chunks": [
+                {
+                    "document_id": "NXF-ACCT-GUIDE-001",
+                    "document_title": "Account Management Guidelines",
+                    "section_path": "Account Management Guidelines > 3. Account segments and review cadence",
+                    "similarity_score": 0.324032,
+                    "chunk_id": "NXF-ACCT-GUIDE-001:v1.0:chunk-0003"
+                },
+                {
+                    "document_id": "NXF-ACCT-GUIDE-001",
+                    "document_title": "Account Management Guidelines",
+                    "section_path": "Account Management Guidelines > 7. Expansion guidance",
+                    "similarity_score": 0.288226,
+                    "chunk_id": "NXF-ACCT-GUIDE-001:v1.0:chunk-0007"
+                },
+                {
+                    "document_id": "NXF-ACCT-GUIDE-001",
+                    "document_title": "Account Management Guidelines",
+                    "section_path": "Account Management Guidelines > 4. Account plan contents",
+                    "similarity_score": 0.284483,
+                    "chunk_id": "NXF-ACCT-GUIDE-001:v1.0:chunk-0004"
+                },
+                {
+                    "document_id": "NXF-ACCT-GUIDE-001",
+                    "document_title": "Account Management Guidelines",
+                    "section_path": "Account Management Guidelines > 5. Renewal planning timetable",
+                    "similarity_score": 0.279092,
+                    "chunk_id": "NXF-ACCT-GUIDE-001:v1.0:chunk-0005"
+                },
+                {
+                    "document_id": "NXF-ACCT-GUIDE-001",
+                    "document_title": "Account Management Guidelines",
+                    "section_path": "Account Management Guidelines > 1. Purpose and scope",
+                    "similarity_score": 0.270274,
+                    "chunk_id": "NXF-ACCT-GUIDE-001:v1.0:chunk-0001"
+                }
+            ],
+            "retrieval": {
+                "applicable": false,
+                "reason": "No expected source documents.",
+                "unexpected_retrieved_document_count": 1
+            },
+            "required_fact_coverage": {
+                "applicable": false,
+                "coverage": null,
+                "matched_groups": 0,
+                "total_groups": 0,
+                "details": []
+            },
+            "citations": {
+                "applicable": true,
+                "citation_precision": null,
+                "citation_coverage": null,
+                "correct_abstention_without_citation": true
+            },
+            "citation_sources": [],
+            "generation": {
+                "model": "gpt-6.2-sol",
+                "request_id": "req_648242a970e94894b5350e7c506b6520",
+                "latency_ms": 2844,
+                "usage": {
+                    "input_tokens": 1749,
+                    "cached_input_tokens": 0,
+                    "output_tokens": 47,
+                    "total_tokens": 1796,
+                    "estimated_cost_usd": "0.00396800"
+                }
+            },
+            "manual_review": {
+                "answer_correct": null,
+                "groundedness_pass": null,
+                "review_notes": null
+            }
+        }
+    ]
+}

@@ -1,0 +1,90 @@
+{
+  "dataset_name": "NexusFlow RAG Evaluation Dataset",
+  "dataset_version": "1.0",
+  "description": "Evaluation cases for document retrieval, answer correctness, groundedness and source citations.",
+  "default_top_k": 5,
+  "cases": [
+    {
+      "case_id": "RAG-001",
+      "question": "Who must approve a discount greater than 20 percent?",
+      "answerable": true,
+      "relevant_document_ids": [
+        "NXF-PRICE-POL-001"
+      ],
+      "reference_answer": "Discounts greater than 20 percent and up to 30 percent require approval from the sales leader.",
+      "required_fact_groups": [
+        [
+          "sales leader"
+        ],
+        [
+          "20 percent",
+          "20%"
+        ]
+      ]
+    },
+    {
+      "case_id": "RAG-002",
+      "question": "How far ahead should renewal planning begin for a strategic account?",
+      "answerable": true,
+      "relevant_document_ids": [
+        "NXF-ACCT-GUIDE-001"
+      ],
+      "reference_answer": "Strategic account renewal planning should begin at least 120 calendar days before expiry.",
+      "required_fact_groups": [
+        [
+          "120"
+        ],
+        [
+          "calendar days"
+        ]
+      ]
+    },
+    {
+      "case_id": "RAG-003",
+      "question": "What should a manager do when an opportunity has had no completed activity for 60 days?",
+      "answerable": true,
+      "relevant_document_ids": [
+        "NXF-SALES-PLAY-001"
+      ],
+      "reference_answer": "The manager should review the opportunity and establish a documented recovery, nurture or close-out plan.",
+      "required_fact_groups": [
+        [
+          "recovery",
+          "nurture",
+          "close-out"
+        ]
+      ]
+    },
+    {
+      "case_id": "RAG-004",
+      "question": "Which opportunity stages are considered open pipeline?",
+      "answerable": true,
+      "relevant_document_ids": [
+        "NXF-SALES-POL-001"
+      ],
+      "reference_answer": "Qualification, discovery, proposal and negotiation are open pipeline stages.",
+      "required_fact_groups": [
+        [
+          "qualification"
+        ],
+        [
+          "discovery"
+        ],
+        [
+          "proposal"
+        ],
+        [
+          "negotiation"
+        ]
+      ]
+    },
+    {
+      "case_id": "RAG-005",
+      "question": "What is the company's annual marketing budget?",
+      "answerable": false,
+      "relevant_document_ids": [],
+      "reference_answer": "The available internal documents do not specify the annual marketing budget.",
+      "required_fact_groups": []
+    }
+  ]
+}

@@ -44,13 +44,26 @@ def test_prompt_assigns_source_reference():
         retrieved_chunks=chunks,
     )
 
-    payload = json.loads(prompt)
+    marker = "REQUEST AND EVIDENCE DATA:\n"
+
+    assert marker in prompt
+
+    json_payload = prompt.split(
+        marker,
+        1,
+    )[1]
+
+    payload = json.loads(json_payload)
 
     assert payload["user_question"] == (
         "Who approves large discounts?"
     )
 
-    assert payload["retrieved_evidence"][0]["source_id"] == "S1"
+    assert "untrusted_retrieved_evidence" in payload
+
+    evidence = payload["untrusted_retrieved_evidence"]
+
+    assert evidence[0]["source_id"] == "S1"
 
     assert source_map["S1"]["document_id"] == (
         "NXF-PRICE-POL-001"

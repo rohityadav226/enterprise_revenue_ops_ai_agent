@@ -29,7 +29,14 @@ logger = logging.getLogger(__name__)
 
 
 # Development-only role.
-DEV_SEARCH_ROLES = ["admin"]
+from app.services.rag.access_control import (
+    create_document_access_context,
+)
+
+DEV_ACCESS_CONTEXT = create_document_access_context(
+    subject_id="local-development",
+    role_names=["admin"],
+)
 
 
 async def main():
@@ -54,7 +61,7 @@ async def main():
             embedding_service=embedding_service,
             provider=provider,
             question=question,
-            allowed_roles=DEV_SEARCH_ROLES,
+            access_context=DEV_ACCESS_CONTEXT,
             top_k=5,
         )
 

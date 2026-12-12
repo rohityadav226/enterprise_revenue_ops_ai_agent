@@ -16,6 +16,9 @@ from app.services.rag.embedding_service import (
     EmbeddingService,
 )
 
+from app.services.rag.access_control import (
+    DocumentAccessContext,
+)
 
 def validate_search_parameters(
     query: str,
@@ -63,7 +66,7 @@ def search_knowledge_chunks(
     db: Session,
     query_embedding: list[float],
     top_k: int = DEFAULT_TOP_K,
-    allowed_roles: list[str] | None = None,
+    access_context: DocumentAccessContext | None = None,
     document_id: str | None = None,
     document_type: str | None = None,
     classification: str | None = None,
@@ -77,11 +80,17 @@ def search_knowledge_chunks(
     Metadata and authorization filters are applied
     before ordering and limiting results.
     """
-
-    if allowed_roles is None:
+    if access_context is None:
         raise ValueError(
-            "Authorized roles are required."
+            "Document access context is required."
         )
+
+    if not access_context.roles:
+        raise ValueError(
+            "Document access context has no roles."
+        )
+
+    allowed_roles = list(access_context.roles)
 
     if not query_embedding or len(query_embedding) != EMBEDDING_DIMENSIONS:
         raise ValueError(
@@ -211,7 +220,7 @@ async def semantic_search(
     embedding_service: EmbeddingService,
     query: str,
     top_k: int = DEFAULT_TOP_K,
-    allowed_roles: list[str] | None = None,
+    access_context: DocumentAccessContext | None = None,
     document_id: str | None = None,
     document_type: str | None = None,
     classification: str | None = None,
@@ -223,15 +232,15 @@ async def semantic_search(
     matching knowledge chunks.
     """
 
-    if allowed_roles is None:
+    if access_context is None:
         raise ValueError(
-            "Authorized roles are required."
+            "Document access context is required."
         )
 
     validate_search_parameters(
         query=query,
         top_k=top_k,
-        allowed_roles=allowed_roles,
+        allowed_roles=list(access_context.roles),
         min_similarity=min_similarity,
     )
 
@@ -249,7 +258,7 @@ async def semantic_search(
         db,
         query_embedding,
         top_k,
-        allowed_roles,
+        access_context,
         document_id,
         document_type,
         classification,

@@ -13,7 +13,7 @@ autobahn==19.11.2
 Automat==25.4.16
 beautifulsoup4==4.14.3
 build==1.4.0
-certifi==2026.1.4
+certifi==2026.11.20
 cffi==2.0.0
 charset-normalizer==3.4.4
 click==8.4.2
@@ -26,6 +26,7 @@ cycler==0.12.1
 debugpy @ file:///Users/runner/miniforge3/conda-bld/bld/rattler-build_debugpy_1769745040/work
 decorator @ file:///home/conda/feedstock_root/build_artifacts/decorator_1740384970518/work
 detect-installer==0.2.1
+distro==1.9.0
 dnspython==2.9.2
 email-validator==2.3.0
 et_xmlfile==2.0.0
@@ -62,10 +63,19 @@ ipython_pygments_lexers @ file:///home/conda/feedstock_root/build_artifacts/ipyt
 jedi @ file:///home/conda/feedstock_root/build_artifacts/jedi_1733300866624/work
 Jinja2==3.1.6
 jiter==0.19.0
+jsonpatch==1.48
+jsonpointer==3.12
 jupyter_client @ file:///home/conda/feedstock_root/build_artifacts/bld/rattler-build_jupyter_client_1767954655/work
 jupyter_core @ file:///home/conda/feedstock_root/build_artifacts/bld/rattler-build_jupyter_core_1760643864/work
 kiteconnect==5.0.1
 kiwisolver==1.4.9
+langchain-core==1.9.4
+langchain-protocol==0.0.22
+langgraph==1.3.3
+langgraph-checkpoint==4.3.2
+langgraph-prebuilt==1.1.3
+langgraph-sdk==0.4.17
+langsmith==0.16.12
 lxml==6.0.2
 Mako==1.4.3
 markdown-it-py==4.2.0
@@ -73,6 +83,7 @@ MarkupSafe==3.0.3
 matplotlib==3.10.8
 matplotlib-inline @ file:///home/conda/feedstock_root/build_artifacts/matplotlib-inline_1761214490209/work
 mdurl==0.1.2
+meteorjson==3.13.0
 mypy_extensions==1.1.0
 nest_asyncio @ file:///home/conda/feedstock_root/build_artifacts/nest-asyncio_1733325553580/work
 numpy==2.4.2
@@ -81,6 +92,7 @@ onnxruntime==1.29.0
 openai==3.59.0
 opencv-python==5.0.0.93
 openpyxl==3.1.5
+ormsgpack==1.13.1
 outcome==1.3.0.post0
 packaging @ file:///opt/miniconda3/conda-bld/packaging_1761049079068/work
 pandas==3.0.1
@@ -138,6 +150,7 @@ PyYAML==6.0.3
 pyzmq @ file:///Users/runner/miniforge3/conda-bld/bld/rattler-build_pyzmq_1757387128/work
 rapidocr-onnxruntime==1.2.3
 requests==2.32.5
+requests-toolbelt==1.0.0
 rich==15.0.0
 rich-toolkit==0.20.6
 rignore==0.8.1
@@ -157,6 +170,7 @@ stack_data @ file:///home/conda/feedstock_root/build_artifacts/stack_data_173356
 starlette==1.6.0
 statsmodels==0.14.6
 TA-Lib==0.6.8
+tenacity==9.2.1
 tornado @ file:///Users/runner/miniforge3/conda-bld/tornado_1765836485979/work
 traitlets @ file:///home/conda/feedstock_root/build_artifacts/traitlets_1733367359838/work
 trio==0.33.0
@@ -172,6 +186,7 @@ typing-inspection==0.4.4
 typing_extensions @ file:///home/conda/feedstock_root/build_artifacts/bld/rattler-build_typing_extensions_1756220668/work
 uritemplate==4.2.0
 urllib3==2.6.3
+uuid_utils==0.20.0
 uvicorn==0.52.4
 uvloop==0.23.0
 watchfiles==1.3.0
@@ -180,5 +195,7 @@ websocket-client==1.9.0
 websockets==17.4
 wheel==0.46.3
 wsproto==1.3.2
+xxhash==4.1.0
 zipp==3.23.0
 zope.interface==8.2
+zstandard==0.26.0

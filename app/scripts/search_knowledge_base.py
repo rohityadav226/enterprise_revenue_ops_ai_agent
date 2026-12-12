@@ -28,7 +28,14 @@ logging.basicConfig(
 # Development-only identity.
 # Confirm this role exists in the allowed_roles
 # of the documents you intend to search.
-DEV_SEARCH_ROLES = ["admin"]
+from app.services.rag.access_control import (
+    create_document_access_context,
+)
+
+DEV_ACCESS_CONTEXT = create_document_access_context(
+    subject_id="local-development",
+    role_names=["admin"],
+)
 
 
 async def main():
@@ -55,7 +62,7 @@ async def main():
             embedding_service=embedding_service,
             query=query,
             top_k=5,
-            allowed_roles=DEV_SEARCH_ROLES,
+            access_context=DEV_ACCESS_CONTEXT,
         )
 
         print(

@@ -11,6 +11,9 @@ from app.services.rag.chunking import (
     chunk_markdown,
 )
 
+from app.services.rag.document_security import (
+    assert_document_is_safe,
+)
 
 def load_manifest(
     manifest_path: Path,
@@ -133,7 +136,11 @@ def ingest_knowledge_base(
 
     for file_path in source_files:
 
-        # Step 1: Parse the Markdown document.
+        # Security scan before parsing and chunking.
+        assert_document_is_safe(
+            file_path
+        )
+
         document = parse_markdown_file(
             file_path
         )
