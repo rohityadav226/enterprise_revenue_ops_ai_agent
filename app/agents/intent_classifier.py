@@ -156,6 +156,10 @@ def classify_user_intent(question: str) -> IntentClassification:
         "top sales performers",
         "sales performers",
         "rep performance",
+        "win rate",
+        "average deal size",
+        "sales cycle",
+        "conversion rate",
     ]
 
     if any(term in text for term in performance_terms):
