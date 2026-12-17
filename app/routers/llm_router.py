@@ -246,12 +246,6 @@ async def get_conversation_history(
         )
         .first()
     )
-
-    if conversation is None:
-        raise HTTPException(
-            status_code=404,
-            detail="Conversation not found.",
-        )
     
     if conversation is None:
         raise HTTPException(

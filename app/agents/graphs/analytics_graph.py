@@ -36,10 +36,31 @@ from langchain_core.messages import (
 from langgraph.graph.message import add_messages
 import json
 
-from app.schemas.llm import ContextualizedQuestion
-
 from app.prompts.conversation_prompts import (
     CONVERSATION_CONTEXT_INSTRUCTIONS,
+)
+
+from app.agents.analytics_answer_builder import (
+    build_analytics_answer,
+    build_pipeline_stage_answer,
+)
+from datetime import datetime
+from zoneinfo import ZoneInfo
+
+from sqlalchemy import select, func, or_
+
+from app.models import (
+    UserModel,
+    ProductModel,
+)
+
+from app.schemas.llm import (
+    ContextualizedQuestion,
+    AnalyticsFilterExtraction,
+)
+
+from app.prompts.analytics_filter_prompts import (
+    ANALYTICS_FILTER_EXTRACTION_INSTRUCTIONS,
 )
 
 logger = logging.getLogger(__name__)
@@ -475,7 +496,7 @@ def route_after_classification(
     # execute analytics first.
     if intent in INTENT_TO_TOOL:
 
-        return "analytics_execution"
+        return "extract_analytics_filters"
 
     # Knowledge-only requests go directly to RAG.
     if intent == "knowledge_question":
@@ -499,13 +520,302 @@ def route_after_analytics(
     state: NexusFlowAnalyticsState,
 ):
 
-    if state.get("status") == "tool_execution_failed":
+    if state.get("status") in {
+        "tool_execution_failed",
+        "needs_clarification",
+        "filter_extraction_failed",
+    }:
         return "finalize_response"
 
     if state["requires_knowledge"]:
         return "rag_execution"
 
     return "finalize_response"
+
+BUSINESS_TIMEZONE = ZoneInfo("Asia/Kolkata")
+
+
+def resolve_salesperson_id(db: Session, salesperson_name: str) -> int:
+    normalized_name = salesperson_name.strip().casefold()
+
+    statement = (
+        select(UserModel.user_id)
+        .where(
+            func.lower(UserModel.full_name) == normalized_name,
+            UserModel.role == "sales_rep",
+        )
+    )
+
+    matches = db.execute(statement).all()
+
+    if len(matches) != 1:
+        raise ValueError(
+            f"Could not uniquely identify salesperson '{salesperson_name}'. "
+            "Please provide the exact salesperson name."
+        )
+
+    return matches[0][0]
+
+
+def resolve_product_id(db: Session, product_name: str) -> int:
+    normalized_name = product_name.strip().casefold()
+
+    statement = (
+        select(ProductModel.product_id)
+        .where(
+            or_(
+                func.lower(ProductModel.product_name) == normalized_name,
+                func.lower(ProductModel.sku) == normalized_name,
+            )
+        )
+    )
+
+    matches = db.execute(statement).all()
+
+    if len(matches) != 1:
+        raise ValueError(
+            f"Could not uniquely identify product '{product_name}'. "
+            "Please provide the exact product name or SKU."
+        )
+
+    return matches[0][0]
+
+def create_analytics_filter_extraction_node(
+    db: Session,
+    provider,
+):
+
+    async def extract_analytics_filters(
+        state: NexusFlowAnalyticsState,
+    ) -> dict:
+
+        intent = state["intent"]
+
+        current_arguments = dict(
+            state.get("tool_arguments") or {}
+        )
+
+        request_arguments = dict(
+            state.get("request_tool_arguments") or {}
+        )
+
+        # Without a provider, we can only use filters explicitly
+        # supplied by the API caller. Never silently run an
+        # unfiltered query because extraction was unavailable.
+        if provider is None:
+
+            extracted_arguments = {}
+
+            if (
+                not current_arguments
+                and intent != "sales_target_analytics"
+            ):
+                return {
+                    "status": "filter_extraction_unavailable",
+                    "route": "clarification_required",
+                    "response_message": (
+                        "I could not safely identify the analytics "
+                        "filters. Please provide the required filters "
+                        "or configure the structured LLM provider."
+                    ),
+                    "execution_steps": append_execution_step(
+                        state,
+                        "filter_extraction_unavailable",
+                    ),
+                }
+
+        else:
+
+            reference_date = (
+                datetime.now(BUSINESS_TIMEZONE).date()
+            )
+
+            prompt_payload = {
+                "standalone_question": state["normalized_question"],
+                "intent": intent,
+                "reference_date": reference_date.isoformat(),
+                "timezone": "Asia/Kolkata",
+            }
+
+            try:
+                response = await provider.generate_structured(
+                    prompt=json.dumps(
+                        prompt_payload,
+                        ensure_ascii=False,
+                    ),
+                    output_model=AnalyticsFilterExtraction,
+                    instructions=(
+                        ANALYTICS_FILTER_EXTRACTION_INSTRUCTIONS
+                    ),
+                )
+
+                extracted = response.data
+
+                extracted_arguments = {}
+
+                # Region is supported by all six analytics tools.
+                if extracted.region:
+                    extracted_arguments["region"] = extracted.region
+
+                # Booking and win-rate reporting periods.
+                if intent in {
+                    "bookings_analytics",
+                    "sales_performance",
+                }:
+                    if extracted.start_date is not None:
+                        extracted_arguments["start_date"] = (
+                            extracted.start_date.isoformat()
+                        )
+
+                    if extracted.end_date is not None:
+                        extracted_arguments["end_date"] = (
+                            extracted.end_date.isoformat()
+                        )
+
+                # Exact target reporting period.
+                if intent == "sales_target_analytics":
+                    if extracted.period_start is not None:
+                        extracted_arguments["period_start"] = (
+                            extracted.period_start.isoformat()
+                        )
+
+                    if extracted.period_end is not None:
+                        extracted_arguments["period_end"] = (
+                            extracted.period_end.isoformat()
+                        )
+
+                # Account status.
+                if (
+                    intent == "account_analytics"
+                    and extracted.account_status is not None
+                ):
+                    extracted_arguments["account_status"] = (
+                        extracted.account_status
+                    )
+
+                # Resolve a named salesperson to a real database ID.
+                owner_supported_intents = {
+                    "bookings_analytics",
+                    "account_analytics",
+                    "sales_performance",
+                    "sales_target_analytics",
+                }
+
+                if extracted.salesperson:
+
+                    if intent not in owner_supported_intents:
+                        raise ValueError(
+                            "Filtering by salesperson is not supported "
+                            "for this analytics request."
+                        )
+
+                    if request_arguments.get("owner_id") is None:
+                        extracted_arguments["owner_id"] = (
+                            resolve_salesperson_id(
+                                db,
+                                extracted.salesperson,
+                            )
+                        )
+
+                # Resolve a product name or SKU to a real product ID.
+                if extracted.product:
+
+                    if intent != "sales_performance":
+                        raise ValueError(
+                            "Product filtering is not supported "
+                            "for this analytics request."
+                        )
+
+                    if not request_arguments.get("product_ids"):
+                        extracted_arguments["product_ids"] = [
+                            resolve_product_id(
+                                db,
+                                extracted.product,
+                            )
+                        ]
+
+            except Exception:
+                logger.exception(
+                    "Analytics filter extraction failed. Intent: %s",
+                    intent,
+                )
+
+                return {
+                    "status": "filter_extraction_failed",
+                    "route": "clarification_required",
+                    "error_message": (
+                        "Analytics filters could not be safely extracted."
+                    ),
+                    "response_message": (
+                        "I could not safely identify one or more filters. "
+                        "Please check the region, reporting period, "
+                        "salesperson, or product name."
+                    ),
+                    "execution_steps": append_execution_step(
+                        state,
+                        "filter_extraction_failed",
+                    ),
+                }
+
+        # Merge in this order:
+        # 1. Existing arguments, including inherited follow-up filters.
+        # 2. Newly extracted natural-language filters.
+        # 3. Explicit non-null API arguments, which take precedence.
+        merged_arguments = {
+            **current_arguments,
+            **extracted_arguments,
+        }
+
+        for key, value in request_arguments.items():
+
+            if value is not None and value != [] and value != "":
+                merged_arguments[key] = value
+
+        # Quota analytics requires an exact reporting period.
+        # Never let the executor run without both dates.
+        if intent == "sales_target_analytics":
+
+            if (
+                not merged_arguments.get("period_start")
+                or not merged_arguments.get("period_end")
+            ):
+                return {
+                    "tool_arguments": merged_arguments,
+                    "status": "needs_clarification",
+                    "route": "clarification_required",
+                    "response_message": (
+                        "Which exact sales target reporting period should I use? "
+                        "Please provide the exact start and end dates that match "
+                        "the configured targets."
+                    ),
+                    "execution_steps": append_execution_step(
+                        state,
+                        "quota_period_clarification",
+                    ),
+                }
+
+        return {
+            "tool_arguments": merged_arguments,
+            "status": "filters_extracted",
+            "execution_steps": append_execution_step(
+                state,
+                "extract_analytics_filters",
+            ),
+        }
+
+    return extract_analytics_filters
+
+def route_after_filter_extraction(
+    state: NexusFlowAnalyticsState,
+):
+    if state.get("status") in {
+        "filter_extraction_failed",
+        "filter_extraction_unavailable",
+        "needs_clarification",
+    }:
+        return "finalize_response"
+
+    return "analytics_execution"
 
 def create_analytics_execution_node(db: Session):
 
@@ -523,6 +833,28 @@ def create_analytics_execution_node(db: Session):
             **DEFAULT_TOOL_ARGUMENTS.get(intent, {}),
             **state["tool_arguments"],
         }
+
+        if tool_name == "get_salesperson_performance":
+            if not arguments.get("period_start") or not arguments.get("period_end"):
+                message = (
+                    "Which exact sales target reporting period should I use? "
+                    "Please provide the exact start and end dates that match "
+                    "the configured targets."
+                )
+
+                return {
+                    "tool_name": tool_name,
+                    "tool_arguments": arguments,
+                    "route": "clarification_required",
+                    "status": "needs_clarification",
+                    "analytics_result": None,
+                    "error_message": "",
+                    "response_message": message,
+                    "execution_steps": append_execution_step(
+                        state,
+                        "request_quota_period_clarification",
+                    ),
+                }
 
         try:
             logger.info(
@@ -604,7 +936,10 @@ def create_rag_execution_node(
         retrieved_chunks = await semantic_search(
             db=db,
             embedding_service=embedding_service,
-            query=state["normalized_question"],
+            query=(
+                state.get("contextualized_question")
+                or state["normalized_question"]
+            ),
             top_k=top_k,
             access_context=access_context,
         )
@@ -747,19 +1082,17 @@ def finalize_response_node(
         final_answer = rag_result["answer"]
 
     # Priority 2: Pipeline stage analytics.
-    elif (
-        state.get("tool_name") == "get_pipeline_stage_distribution"
-        and isinstance(analytics_result, list)
-    ):
+    if rag_result.get("answer"):
+        final_answer = rag_result["answer"]
 
-        final_answer = build_pipeline_stage_answer(
+    elif analytics_result is not None and state.get("tool_name"):
+        final_answer = build_analytics_answer(
             question=question,
+            tool_name=state["tool_name"],
             analytics_result=analytics_result,
         )
 
-    # Priority 3: Existing fallback.
     else:
-
         final_answer = (
             state.get("response_message")
             or "The request could not be completed."
@@ -807,11 +1140,6 @@ def build_day38_graph(
 
     # Non-analytics destination nodes.
     route_nodes = {
-        "knowledge_route": (
-            "knowledge_question",
-            "ready_for_rag",
-            "Knowledge route selected. RAG execution is planned for Day 39.",
-        ),
         "general_route": (
             "general_conversation",
             "handled",
@@ -880,6 +1208,14 @@ def build_day38_graph(
         finalize_response_node,
     )
 
+    builder.add_node(
+        "extract_analytics_filters",
+        create_analytics_filter_extraction_node(
+            db=db,
+            provider=provider,
+        ),
+    )
+
     # Initial transitions.
     builder.add_edge(
         START,
@@ -900,6 +1236,15 @@ def build_day38_graph(
     builder.add_conditional_edges(
         "classify_intent",
         route_after_classification,
+    )
+
+    builder.add_conditional_edges(
+        "extract_analytics_filters",
+        route_after_filter_extraction,
+        {
+            "analytics_execution": "analytics_execution",
+            "finalize_response": "finalize_response",
+        },
     )
 
     # Analytics branch.

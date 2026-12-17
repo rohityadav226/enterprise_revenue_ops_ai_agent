@@ -1,362 +1,291 @@
-# Enterprise Revenue Operations AI Agent
+# NexusFlow: Enterprise Revenue Operations AI Agent
 
 <p align="center">
-  <strong>An Enterprise AI Assistant for Revenue Intelligence, Sales Analytics and Business Operations</strong>
+  <strong>An AI-powered Revenue Operations assistant for B2B SaaS teams</strong>
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Python-Backend-blue?logo=python" />
-  <img src="https://img.shields.io/badge/FastAPI-Framework-009688?logo=fastapi" />
+  <img src="https://img.shields.io/badge/Python-3.11%2B-blue?logo=python" />
+  <img src="https://img.shields.io/badge/FastAPI-API-009688?logo=fastapi" />
   <img src="https://img.shields.io/badge/PostgreSQL-Database-4169E1?logo=postgresql" />
-  <img src="https://img.shields.io/badge/SQLAlchemy-ORM-D71F00" />
-  <img src="https://img.shields.io/badge/AI-Agentic_AI-purple" />
-  <img src="https://img.shields.io/badge/Status-In_Development-orange" />
+  <img src="https://img.shields.io/badge/LangGraph-Orchestration-purple" />
+  <img src="https://img.shields.io/badge/Status-Active%20Development-orange" />
 </p>
 
 ---
 
 ## Overview
 
-The **Enterprise Revenue Operations AI Agent** is an enterprise-oriented Applied AI project designed to help B2B companies analyse sales performance, understand revenue operations and automate business workflows through natural-language interactions.
+NexusFlow is an enterprise-oriented Applied AI project built around a fictional B2B SaaS company. It provides a natural-language interface to Revenue Operations data and internal business knowledge.
 
-The system is being developed around a fictional B2B SaaS company, NexusFlow Technologies.
+The application combines deterministic analytics services, LLM-based intent and filter extraction, Retrieval-Augmented Generation (RAG), and stateful LangGraph workflows. It is designed to provide grounded answers while keeping database access, document retrieval, and tool execution permission-controlled.
 
-The long-term objective is to build an AI assistant capable of retrieving enterprise business information, analysing sales pipeline and bookings, searching internal documentation, identifying business risks and executing approved operational workflows.
+The core design principle is that the LLM does not receive unrestricted database access. It selects from predefined business capabilities, while application services validate inputs, enforce access controls, execute queries, and construct responses.
 
-The application is being developed using Python, FastAPI, PostgreSQL, SQLAlchemy, LLMs, Retrieval-Augmented Generation (RAG) and Agentic AI orchestration.
+## Implemented Capabilities
 
-> **Project status:** Active development. The current development stage focuses on backend engineering, PostgreSQL integration, authentication, automated testing and the RevOps database architecture. LLM integration, RAG and agent orchestration are planned development phases.
+### Revenue Operations analytics
 
-## Project Objectives
+The agent can answer questions using controlled analytics services for:
 
-The system aims to enable business employees to:
+- Pipeline overview, including open and weighted pipeline.
+- Pipeline distribution by sales stage.
+- Bookings across reporting periods.
+- Account summaries and account filters.
+- Win-rate analysis by salesperson.
+- Salesperson performance against configured sales targets.
 
-- Analyse revenue bookings across different reporting periods.
-- Monitor sales pipeline and weighted pipeline.
-- Evaluate salesperson performance against assigned targets.
-- Identify stalled opportunities and potential business risks.
-- Retrieve customer account and opportunity information.
-- Search internal sales policies and business documents.
-- Ask business questions using natural language.
-- Generate evidence-based management reports.
-- Propose operational actions with appropriate human approval.
+Analytics results are generated from PostgreSQL business records. The application uses deterministic response formatting for supported analytics outputs rather than relying on the LLM to calculate business metrics.
 
-## Business Domain
+### Natural-language interaction
 
-The application focuses on B2B Revenue Operations (RevOps), connecting sales performance, business intelligence and operational workflows.
+- Intent classification for analytics, knowledge, hybrid, general, unsupported, destructive, and direct-SQL requests.
+- Structured extraction of supported filters from natural-language questions.
+- Resolution of salesperson and product names to database identifiers.
+- Explicit API-supplied filters take precedence over extracted filters.
+- Clarification when required information is missing, such as an exact sales-target reporting period.
+- Follow-up question contextualization using conversation history.
 
-The underlying business scenario represents a fictional enterprise software company with multiple sales regions, representatives, customer accounts, products and commercial opportunities.
+### Enterprise knowledge retrieval
 
-### Core Business Entities
+- Document parsing and chunking.
+- Embedding generation through the configured OpenAI provider.
+- Vector similarity retrieval with pgvector.
+- Document metadata and classification-aware access controls.
+- Grounded answers with source references.
+- Hybrid workflows that combine analytics results with retrieved company knowledge.
+- RAG evaluation utilities and an evaluation dataset.
 
-| Entity | Description |
-|---|---|
-| Users | Internal employees, managers, analysts and administrators |
-| Accounts | Companies purchasing enterprise software |
-| Contacts | Individuals associated with customer accounts |
-| Products | Enterprise software products and subscription offerings |
-| Opportunities | Potential commercial sales deals |
-| Opportunity Line Items | Products, quantities and negotiated prices within deals |
-| Sales Activities | Calls, meetings, demonstrations and follow-up tasks |
-| Sales Targets | Sales quotas assigned to employees |
-| Bookings | Confirmed closed-won commercial deals |
+### Stateful conversations
 
-## Planned System Architecture
+- LangGraph state management for multi-step analytics and RAG workflows.
+- Conversation thread identifiers.
+- PostgreSQL-backed LangGraph checkpoint persistence.
+- Conversation history retrieval through an authenticated API endpoint.
+- Follow-up questions that can preserve relevant prior context and analytics filters.
 
-The intended architecture separates the API layer, business logic, database access and AI orchestration.
+### Backend and security foundation
+
+- Modular FastAPI application.
+- PostgreSQL database with SQLAlchemy models and Alembic migrations.
+- JWT authentication and role-based access control.
+- Password hashing with Argon2.
+- Validated request and response schemas.
+- Controlled analytics tool execution instead of arbitrary SQL execution.
+- Unit, API, and PostgreSQL integration tests.
+
+## Architecture
 
 ```text
-                    Business Users
+                         User
                           |
                           v
-                  FastAPI Application
+                    FastAPI API
                           |
-                 Authentication / RBAC
+               Authentication and RBAC
                           |
                           v
-                  LangGraph Agent
+                  LangGraph Workflow
                           |
-             +------------+------------+
-             |            |            |
-             v            v            v
-        Analytics       RAG          MCP Tools
-         Tools        Retrieval      Integration
-             |            |            |
-             v            v            v
-        PostgreSQL    pgvector     Business APIs
-             |            |
-             +------------+
-                   |
-                   v
-          Evidence-Based Responses
-                   |
-                   v
-          Human-Approved Actions
+       +------------------+-------------------+
+       |                  |                   |
+       v                  v                   v
+  Contextualize       Classify Intent    Extract Filters
+       |                  |                   |
+       +------------------+-------------------+
+                          |
+                 Route by Request Type
+                          |
+            +-------------+-------------+
+            |                           |
+            v                           v
+     Analytics Services             RAG Retrieval
+            |                           |
+            v                           v
+       PostgreSQL                  pgvector
+            |                           |
+            +-------------+-------------+
+                          |
+                          v
+               Grounded Response Builder
+                          |
+                          v
+                 Persist Conversation
 ```
 
-The AI agent will access company information through predefined, permission-controlled tools rather than unrestricted database access.
+Analytics-only questions use the relevant deterministic business service. Knowledge-only questions use document retrieval and grounded answer generation. Hybrid questions combine both paths. Unsupported, destructive, and direct-SQL requests are handled through separate controlled routes.
 
 ## Technology Stack
 
-### Backend Engineering
-
-| Technology | Purpose |
+| Area | Technologies |
 |---|---|
-| Python | Core programming language |
-| FastAPI | REST API development |
-| Pydantic | Request and response validation |
-| SQLAlchemy 2.x | Object Relational Mapping |
-| PostgreSQL | Relational database |
-| Psycopg | PostgreSQL database driver |
-| Alembic | Database schema migrations |
+| API and backend | Python, FastAPI, Pydantic, Uvicorn |
+| Database | PostgreSQL, SQLAlchemy, Psycopg, Alembic |
+| Authentication | JWT, Argon2, role-based access control |
+| LLM integration | OpenAI API, structured outputs, function/tool calling |
+| Agent orchestration | LangGraph, LangChain Core |
+| RAG | Embeddings, pgvector, document chunking, retrieval, citations |
+| Conversation persistence | LangGraph PostgreSQL checkpointer |
+| Testing | pytest, pytest-asyncio, HTTPX |
 
-### Security and Testing
+## Repository Structure
 
-| Technology | Purpose |
-|---|---|
-| JWT | Authentication tokens |
-| Argon2 | Password hashing |
-| FastAPI Dependencies | Authentication and authorization |
-| Role-Based Access Control | Permission management |
-| pytest | Automated testing |
-| HTTPX | API testing |
-
-### Planned Applied AI Stack
-
-| Technology | Purpose |
-|---|---|
-| LLM APIs | Natural-language understanding and generation |
-| Embeddings | Semantic document representation |
-| pgvector | Vector storage and similarity search |
-| RAG | Retrieval-Augmented Generation |
-| LangGraph | Stateful agent orchestration |
-| MCP | Standardized tool and context integration |
-
-### Production Engineering
-
-| Technology | Purpose |
-|---|---|
-| Docker | Application containerization |
-| GitHub Actions | Continuous Integration |
-| AWS | Cloud infrastructure |
-| ECS Fargate | Container deployment |
-| RDS PostgreSQL | Managed relational database |
-| CloudWatch | Logging and monitoring |
-
-## Development Progress
-
-The project is being developed incrementally through a structured 60-day engineering roadmap.
-
-| Days | Development Area | Status |
-|---|---|---|
-| 1–2 | Python setup, HTTP fundamentals and FastAPI | Completed |
-| 3 | Pydantic validation and exception handling | Completed |
-| 4 | Modular application architecture | Completed |
-| 5 | PostgreSQL and SQLAlchemy integration | Completed |
-| 6 | JWT authentication and role-based access control | Completed |
-| 7 | Automated API testing | Completed |
-| 8 | CRUD operations, transactions and pagination | Completed |
-| 9 | RevOps business requirements and domain modelling | Completed |
-| 10 | Entity Relationship Diagram and database design | Completed |
-| 11 | SQLAlchemy RevOps models and relationships | In Progress |
-| 12 | Alembic migrations and database restructuring | Planned |
-| 13–14 | Synthetic business data and database validation | Planned |
-| 15–21 | SQL analytics and RevOps business metrics | Planned |
-| 22–28 | LLM engineering and model integration | Planned |
-| 29–35 | Retrieval-Augmented Generation | Planned |
-| 36–42 | LangGraph and Agentic AI workflows | Planned |
-| 43–49 | MCP, AI evaluation, security and reliability | Planned |
-| 50–56 | Docker, AWS and production deployment | Planned |
-| 57–60 | Integration, documentation and portfolio release | Planned |
-
-## Current Backend Capabilities
-
-The existing backend foundation includes:
-
-- Modular FastAPI application architecture.
-- REST API development with GET and POST endpoints.
-- Path parameters, query parameters and JSON request bodies.
-- Pydantic request and response validation.
-- PostgreSQL database connectivity.
-- SQLAlchemy ORM and database sessions.
-- JWT-based user authentication.
-- Password hashing using Argon2.
-- Role-based authorization.
-- Dependency injection for database and authentication.
-- Product CRUD operations and pagination.
-- Database transactions and rollback handling.
-- Automated API tests using pytest and HTTPX.
-
-The project is currently transitioning its original sample data model into a dedicated B2B Revenue Operations database schema.
-
-## RevOps Business Metrics
-
-The analytics layer is planned around the following business metrics.
-
-| Metric | Definition |
-|---|---|
-| Open Pipeline | Total value of open sales opportunities |
-| Weighted Pipeline | Opportunity value adjusted by win probability |
-| Bookings | Value of qualifying closed-won commercial commitments |
-| Win Rate | Closed-won deals divided by all closed opportunities |
-| Quota Attainment | Actual bookings divided by assigned sales target |
-| Average Deal Size | Average value of closed-won bookings |
-| Sales Cycle | Average time taken to close successful opportunities |
-
-These metrics will be calculated from underlying business records rather than maintained as independent sources of truth.
-
-## Planned AI Agent Capabilities
-
-### 1. Revenue Intelligence
-
-Example question:
-
-"Compare October and November bookings by region and identify the largest changes."
-
-The agent will retrieve the relevant records, calculate the differences and provide an evidence-based explanation.
-
-### 2. Sales Pipeline Intelligence
-
-Example question:
-
-"Show me our weighted pipeline for the next quarter."
-
-The agent will retrieve open opportunities, calculate weighted values and summarise pipeline performance.
-
-### 3. Account Intelligence
-
-Example question:
-
-"Give me a summary of Acme Technologies, including its opportunities and recent sales activities."
-
-The agent will combine account, opportunity and activity information.
-
-### 4. Enterprise Knowledge Retrieval
-
-Example question:
-
-"What is our approval policy for discounts above 20%?"
-
-The agent will retrieve information from internal documents using RAG and provide source references.
-
-### 5. Agentic Workflow Automation
-
-Example question:
-
-"Identify stalled opportunities and prepare follow-up tasks for their owners."
-
-The agent will identify relevant opportunities, propose appropriate actions and request human approval before creating operational tasks.
+```text
+.
+├── app/
+│   ├── agents/          # Intent classification and LangGraph workflows
+│   ├── data/            # Knowledge-base source and evaluation data
+│   ├── models/          # SQLAlchemy database models
+│   ├── prompts/         # LLM and agent prompts
+│   ├── routers/         # FastAPI endpoints
+│   ├── schemas/         # Pydantic schemas
+│   ├── scripts/         # Data, RAG, and development utilities
+│   ├── services/        # Analytics, LLM, and RAG services
+│   ├── database.py
+│   └── main.py
+├── migrations/          # Alembic migrations
+├── tests/               # Unit, API, and integration tests
+├── .env.example
+├── alembic.ini
+├── requirements.txt
+└── README.md
+```
 
 ## Getting Started
 
 ### Prerequisites
 
-- Python 3.10+
-- PostgreSQL
-- Git
+- Python 3.11 or newer.
+- PostgreSQL with the pgvector extension available.
+- An OpenAI API key.
 
-### 1. Clone the Repository
+### 1. Clone the repository
 
 ```bash
-git clone <YOUR_GITHUB_REPOSITORY_URL>
-
-cd enterprise-ai-agent
+git clone https://github.com/rohityadav226/enterprise_revenue_ops_ai_agent.git
+cd enterprise_revenue_ops_ai_agent
 ```
 
-### 2. Create a Virtual Environment
+### 2. Create and activate a virtual environment
+
+macOS / Linux:
 
 ```bash
 python3 -m venv .venv
-
 source .venv/bin/activate
 ```
 
-### 3. Install Dependencies
+Windows PowerShell:
+
+```powershell
+py -3.11 -m venv .venv
+.venv\Scripts\Activate.ps1
+```
+
+### 3. Install dependencies
 
 ```bash
+python -m pip install --upgrade pip
 python -m pip install -r requirements.txt
 ```
 
-### 4. Configure Environment Variables
+### 4. Configure environment variables
 
-Create a `.env` file in the project root.
+Copy `.env.example` to `.env` and set the values for your environment. The application requires database credentials, a JWT signing secret, and an OpenAI API key.
 
-Example configuration:
+Example:
 
 ```env
 DATABASE_URL=postgresql+psycopg://username:password@localhost:5432/enterprise_ai
+OPENAI_API_KEY=your_openai_api_key
 
-JWT_SECRET_KEY=your_generated_secret_key
+JWT_SECRET_KEY=replace_with_a_long_random_secret
 JWT_ALGORITHM=HS256
 ACCESS_TOKEN_EXPIRE_MINUTES=30
+
+# Optional. The application uses its configured default when omitted.
+OPENAI_MODEL=your_supported_model
+
+# Required only for PostgreSQL integration tests.
+TEST_DATABASE_URL=postgresql+psycopg://username:password@localhost:5432/enterprise_ai_test
 ```
 
-Never commit your actual `.env` file, passwords or signing keys to version control.
+Use a separate database for integration tests. The integration test fixture checks that the database name ends with `_test`. Never use a development or production database as `TEST_DATABASE_URL`.
 
-### 5. Start the Application
+Do not commit `.env`, API keys, database passwords, or production signing secrets.
 
-The application setup and database migration instructions are being updated as the RevOps schema transition is implemented.
-
-Once the database schema is synchronized with the current application models, start the development server using:
+### 5. Apply database migrations
 
 ```bash
-fastapi dev app/main.py
+alembic upgrade head
 ```
 
-### 6. API Documentation
+### 6. Seed the RevOps sample data
 
-Once the application is running:
-
-Swagger UI:
-
-```text
-http://127.0.0.1:8000/docs
+```bash
+python -m app.seed_revops
 ```
 
-ReDoc:
+Run the seed command only against a development database.
 
-```text
-http://127.0.0.1:8000/redoc
+### 7. Start the API
+
+```bash
+uvicorn app.main:app --reload
 ```
+
+The API documentation is available at:
+
+- Swagger UI: `http://127.0.0.1:8000/docs`
+- ReDoc: `http://127.0.0.1:8000/redoc`
+
+The application lifespan initializes the OpenAI provider and PostgreSQL-backed LangGraph checkpointer. Ensure the database and required environment variables are configured before starting the API.
+
+## Running Tests
+
+Run the complete suite:
+
+```bash
+python -m pytest -q
+```
+
+The standard test configuration uses an isolated SQLite database for applicable unit and API tests. PostgreSQL integration tests require `TEST_DATABASE_URL` pointing to a dedicated database whose name ends with `_test`.
+
+The latest local test run reported **197 passed**.
+
+## Current Development Status
+
+The project follows a structured 60-day practical engineering roadmap.
+
+| Phase | Scope | Status |
+|---|---|---|
+| Backend foundation | FastAPI, PostgreSQL, SQLAlchemy, migrations, authentication, RBAC | Completed |
+| RevOps analytics | Business models, analytics services, integration and performance tests | Completed |
+| LLM integration | Async provider, structured output, function/tool calling | Completed |
+| RAG | Document processing, embeddings, pgvector retrieval, access controls, grounded answers, evaluation | Completed |
+| Agent orchestration | LangGraph routing, analytics/RAG workflows, hybrid requests, contextualization, filter extraction | Completed through Day 40 |
+| Conversation state | Thread identifiers, PostgreSQL checkpointing, conversation-history retrieval | Completed through Day 40 |
+| Human-in-the-loop | Propose operational actions and require authorized approval before execution | Next phase |
+| MCP and production | MCP integration, evaluation hardening, Docker, AWS deployment, observability, CI/CD | Planned |
+
+## Next Development Milestone
+
+The next milestone is a human-in-the-loop approval workflow. The agent will be able to prepare proposed sales follow-up activities, but proposals must remain pending until an authorized user explicitly approves them. The approval endpoint, not the LLM tool-calling loop, will control the eventual database write.
 
 ## Engineering Principles
 
-The project follows these development principles:
-
-- Modular and maintainable application architecture.
-- Separation of API, service, schema and data-access layers.
-- Relational database integrity and controlled transactions.
-- Secure authentication and authorization.
-- Automated unit and integration testing.
-- Evidence-based AI responses.
-- Controlled agent tool execution.
-- Human approval for consequential business actions.
-- AI evaluation, observability and reliability.
-- Secure credential and sensitive-data management.
-
-## Project Roadmap
-
-The long-term development objective is to deliver a deployable enterprise AI application with:
-
-1. A relational B2B Revenue Operations database.
-2. Reliable business analytics services.
-3. LLM-powered natural-language interaction.
-4. RAG-based enterprise knowledge retrieval.
-5. Stateful LangGraph agent workflows.
-6. MCP-based business tool integration.
-7. Permission-controlled operational actions.
-8. Automated AI evaluation and monitoring.
-9. Docker-based deployment on AWS.
-
-## Repository Status
-
-**Project:** Enterprise Revenue Operations AI Agent  
-**Domain:** Applied AI, Agentic AI and Enterprise Automation  
-**Development:** 60-day practical engineering roadmap  
-**Current Stage:** RevOps database modelling and backend engineering  
-**Status:** In active development
+- Keep business calculations in deterministic application services.
+- Expose only allowlisted tools to the LLM.
+- Never provide unrestricted SQL execution to the model.
+- Treat retrieved documents as untrusted input and enforce document access controls.
+- Ground knowledge answers in retrieved evidence and source references.
+- Preserve conversation state with explicit thread ownership and authorization.
+- Require human approval before consequential write operations.
+- Test failure paths, permissions, and integration behavior, not only happy paths.
 
 ---
 
-The objective is to build a working enterprise AI system that can retrieve business information, analyse revenue performance, reason through multi-step workflows and execute controlled operational actions.
-
+**Project:** NexusFlow Enterprise Revenue Operations AI Agent  
+**Domain:** Applied AI, Agentic AI, RAG, and Enterprise Automation  
+**Current checkpoint:** Day 40 completed  
+**Latest reported test result:** 197 passing

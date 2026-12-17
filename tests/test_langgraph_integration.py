@@ -1,8 +1,11 @@
 import pytest
 
 from app.agents.graphs import analytics_graph
-
 import app.agents.graphs.analytics_graph as graph_module
+
+from datetime import date
+from types import SimpleNamespace
+from app.schemas.llm import AnalyticsFilterExtraction
 
 @pytest.fixture
 def mock_executor(monkeypatch):
@@ -30,6 +33,41 @@ def mock_executor(monkeypatch):
 
     return calls
 
+def filter_extraction(**overrides):
+    data = {
+        "region": None,
+        "start_date": None,
+        "end_date": None,
+        "period_start": None,
+        "period_end": None,
+        "account_status": None,
+        "salesperson": None,
+        "product": None,
+    }
+
+    data.update(overrides)
+
+    return AnalyticsFilterExtraction(**data)
+
+class FakeExtractionProvider:
+
+    def __init__(self, data):
+        self.data = data
+        self.prompt = None
+        self.output_model = None
+
+    async def generate_structured(
+        self,
+        prompt,
+        output_model,
+        instructions,
+    ):
+        self.prompt = prompt
+        self.output_model = output_model
+
+        return SimpleNamespace(
+            data=self.data
+        )
 
 @pytest.mark.parametrize(
     "question, expected_intent, expected_tool, arguments",
@@ -86,7 +124,6 @@ def mock_executor(monkeypatch):
         ),
     ],
 )
-
 @pytest.mark.asyncio
 async def test_analytics_intent_executes_correct_tool(
     mock_executor,
@@ -176,6 +213,7 @@ async def test_execution_trace_for_pipeline(
         "contextualize_question",
         "normalize_question",
         "classify_intent",
+        "extract_analytics_filters",
         "execute_analytics_tool",
         "finalize_response",
     ]
@@ -248,7 +286,7 @@ async def test_hybrid_request_executes_analytics_then_rag(
         db=object(),
         embedding_service=object(),
         access_context=access_context,
-        provider=object(),
+        provider=FakeExtractionProvider(filter_extraction()),
     )
 
     result = await graph.ainvoke(
@@ -291,6 +329,7 @@ async def test_hybrid_request_executes_analytics_then_rag(
         "contextualize_question",
         "normalize_question",
         "classify_intent",
+        "extract_analytics_filters",
         "execute_analytics_tool",
         "retrieve_knowledge",
         "generate_hybrid_answer",
@@ -397,3 +436,261 @@ async def test_knowledge_request_routes_directly_to_rag(
         "generate_grounded_answer",
         "finalize_response",
     ]
+
+@pytest.mark.asyncio
+async def test_unsupported_request_does_not_execute_tool(
+    mock_executor,
+):
+    graph = analytics_graph.build_day38_graph(
+        db=object()
+    )
+
+    result = await graph.ainvoke(
+        analytics_graph.create_initial_state(
+            "What is the weather tomorrow?"
+        )
+    )
+
+    assert result["intent"] == "unsupported_request"
+    assert result["status"] == "unsupported"
+    assert len(mock_executor) == 0
+
+
+# 👇 ADD THIS NEW TEST FUNCTION HERE 👇
+@pytest.mark.asyncio
+async def test_sales_target_missing_dates_requests_clarification(
+    mock_executor,
+):
+    graph = analytics_graph.build_day38_graph(
+        db=object()
+    )
+
+    result = await graph.ainvoke(
+        analytics_graph.create_initial_state(
+            question="Which reps are below quota?"
+        )
+    )
+
+    assert result["intent"] == "sales_target_analytics"
+    assert result["status"] == "needs_clarification"
+    assert "exact start and end dates" in result["final_answer"]
+    assert len(mock_executor) == 0
+
+@pytest.mark.asyncio
+async def test_graph_extracts_region_from_natural_language(
+    mock_executor,
+):
+    provider = FakeExtractionProvider(
+        filter_extraction(
+            region="North",
+        )
+    )
+
+    graph = analytics_graph.build_day38_graph(
+        db=object(),
+        provider=provider,
+    )
+
+    result = await graph.ainvoke(
+        analytics_graph.create_initial_state(
+            question="Show me the North pipeline.",
+        )
+    )
+
+    assert result["intent"] == "pipeline_analytics"
+    assert result["tool_arguments"]["region"] == "North"
+
+    assert len(mock_executor) == 1
+    assert mock_executor[0]["arguments"]["region"] == "North"
+
+    assert provider.output_model is AnalyticsFilterExtraction
+
+
+@pytest.mark.asyncio
+async def test_explicit_api_arguments_override_extracted_filters(
+    mock_executor,
+):
+    provider = FakeExtractionProvider(
+        filter_extraction(
+            region="North",
+        )
+    )
+
+    graph = analytics_graph.build_day38_graph(
+        db=object(),
+        provider=provider,
+    )
+
+    result = await graph.ainvoke(
+        analytics_graph.create_initial_state(
+            question="Show me the North pipeline.",
+            tool_arguments={
+                "region": "South",
+            },
+        )
+    )
+
+    assert result["tool_arguments"]["region"] == "South"
+    assert mock_executor[0]["arguments"]["region"] == "South"
+
+
+@pytest.mark.asyncio
+async def test_graph_extracts_booking_date_range(
+    mock_executor,
+):
+    provider = FakeExtractionProvider(
+        filter_extraction(
+            start_date=date(2026, 11, 1),
+            end_date=date(2026, 11, 30),
+        )
+    )
+
+    graph = analytics_graph.build_day38_graph(
+        db=object(),
+        provider=provider,
+    )
+
+    result = await graph.ainvoke(
+        analytics_graph.create_initial_state(
+            question="What did we book last month?",
+        )
+    )
+
+    assert result["intent"] == "bookings_analytics"
+
+    assert result["tool_arguments"]["start_date"] == (
+        "2026-11-01"
+    )
+
+    assert result["tool_arguments"]["end_date"] == (
+        "2026-11-30"
+    )
+
+    assert "reference_date" in provider.prompt
+    assert len(mock_executor) == 1
+
+
+@pytest.mark.asyncio
+async def test_graph_extracts_account_status(
+    mock_executor,
+):
+    provider = FakeExtractionProvider(
+        filter_extraction(
+            account_status="customer",
+        )
+    )
+
+    graph = analytics_graph.build_day38_graph(
+        db=object(),
+        provider=provider,
+    )
+
+    result = await graph.ainvoke(
+        analytics_graph.create_initial_state(
+            question="Show me our customer accounts.",
+        )
+    )
+
+    assert result["intent"] == "account_analytics"
+    assert result["tool_arguments"]["account_status"] == "customer"
+
+    assert mock_executor[0]["arguments"]["account_status"] == (
+        "customer"
+    )
+
+
+@pytest.mark.asyncio
+async def test_quota_question_without_period_requests_clarification(
+    mock_executor,
+):
+    provider = FakeExtractionProvider(
+        filter_extraction()
+    )
+
+    graph = analytics_graph.build_day38_graph(
+        db=object(),
+        provider=provider,
+    )
+
+    result = await graph.ainvoke(
+        analytics_graph.create_initial_state(
+            question="Which reps are below quota?",
+        )
+    )
+
+    assert result["intent"] == "sales_target_analytics"
+    assert result["status"] == "needs_clarification"
+
+    assert "exact sales target reporting period" in (
+        result["final_answer"]
+    )
+
+    assert len(mock_executor) == 0
+
+
+@pytest.mark.asyncio
+async def test_graph_resolves_salesperson_name_to_database_id(
+    mock_executor,
+):
+    class FakeDatabase:
+
+        def execute(self, statement):
+            return SimpleNamespace(
+                all=lambda: [(42,)]
+            )
+
+    provider = FakeExtractionProvider(
+        filter_extraction(
+            salesperson="Alex Morgan",
+        )
+    )
+
+    graph = analytics_graph.build_day38_graph(
+        db=FakeDatabase(),
+        provider=provider,
+    )
+
+    result = await graph.ainvoke(
+        analytics_graph.create_initial_state(
+            question="Show Alex Morgan's sales win rate.",
+        )
+    )
+
+    assert result["tool_arguments"]["owner_id"] == 42
+
+    assert mock_executor[0]["arguments"]["owner_id"] == 42
+
+@pytest.mark.asyncio
+async def test_graph_resolves_product_name_to_database_id(
+    mock_executor,
+):
+    class FakeDatabase:
+
+        def execute(self, statement):
+            return SimpleNamespace(
+                all=lambda: [(7,)]
+            )
+
+    provider = FakeExtractionProvider(
+        filter_extraction(
+            product="Enterprise Analytics",
+        )
+    )
+
+    graph = analytics_graph.build_day38_graph(
+        db=FakeDatabase(),
+        provider=provider,
+    )
+
+    result = await graph.ainvoke(
+        analytics_graph.create_initial_state(
+            question=(
+                "Show me the win rate for Enterprise Analytics."
+            ),
+        )
+    )
+
+    assert result["intent"] == "sales_performance"
+    assert result["tool_arguments"]["product_ids"] == [7]
+
+    assert mock_executor[0]["arguments"]["product_ids"] == [7]

@@ -6,6 +6,7 @@ from pydantic import (
     ConfigDict,
     Field,
     model_validator,
+    field_validator,
 )
 
 class RevOpsQuestion(BaseModel):
@@ -107,3 +108,61 @@ class ContextualizedQuestion(BaseModel):
     )
 
     is_follow_up: bool
+
+class AnalyticsFilterExtraction(BaseModel):
+
+    model_config = ConfigDict(
+        extra="forbid"
+    )
+
+    region: str | None = None
+
+    start_date: date | None = None
+    end_date: date | None = None
+
+    period_start: date | None = None
+    period_end: date | None = None
+
+    account_status: Literal[
+        "prospect",
+        "customer",
+        "churned",
+        "inactive",
+    ] | None = None
+
+    salesperson: str | None = None
+    product: str | None = None
+
+    @field_validator("region", "salesperson", "product")
+    @classmethod
+    def normalize_optional_text(cls, value):
+
+        if value is None:
+            return None
+
+        value = value.strip()
+
+        return value or None
+
+    @model_validator(mode="after")
+    def validate_date_ranges(self):
+
+        if (
+            self.start_date is not None
+            and self.end_date is not None
+            and self.start_date > self.end_date
+        ):
+            raise ValueError(
+                "start_date cannot be after end_date."
+            )
+
+        if (
+            self.period_start is not None
+            and self.period_end is not None
+            and self.period_start > self.period_end
+        ):
+            raise ValueError(
+                "period_start cannot be after period_end."
+            )
+
+        return self

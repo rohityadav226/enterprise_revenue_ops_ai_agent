@@ -13,8 +13,11 @@ from langgraph.checkpoint.postgres.aio import (
 )
 
 from app.agents.graphs import analytics_graph
-from app.schemas.llm import ContextualizedQuestion
 
+from app.schemas.llm import (
+    ContextualizedQuestion,
+    AnalyticsFilterExtraction,
+)
 
 class FakeContextualizationProvider:
 
@@ -24,27 +27,60 @@ class FakeContextualizationProvider:
         output_model,
         instructions,
     ):
-
         payload = json.loads(prompt)
 
-        assert payload["latest_user_question"] == (
-            "Break that pipeline down by stage."
-        )
+        # 1. Conversation contextualization
+        if output_model is ContextualizedQuestion:
 
-        assert any(
-            message["content"] == "Show me the North pipeline."
-            for message in payload["conversation_history"]
-        )
+            latest_question = payload["latest_user_question"]
 
-        return SimpleNamespace(
-            data=ContextualizedQuestion(
-                standalone_question=(
-                    "Break down the North pipeline by stage."
-                ),
-                is_follow_up=True,
+            history = payload.get("conversation_history", [])
+
+            history_text = " ".join(
+                message["content"]
+                for message in history
+            ).lower()
+
+            if (
+                "break that pipeline down by stage"
+                in latest_question.lower()
+                and "north pipeline" in history_text
+            ):
+                return SimpleNamespace(
+                    data=ContextualizedQuestion(
+                        standalone_question=(
+                            "Break down the North pipeline by stage."
+                        ),
+                        is_follow_up=True,
+                    )
+                )
+
+            return SimpleNamespace(
+                data=ContextualizedQuestion(
+                    standalone_question=latest_question,
+                    is_follow_up=False,
+                )
             )
-        )
 
+        # 2. Analytics filter extraction
+        if output_model is AnalyticsFilterExtraction:
+
+            return SimpleNamespace(
+                data=AnalyticsFilterExtraction(
+                    region=None,
+                    start_date=None,
+                    end_date=None,
+                    period_start=None,
+                    period_end=None,
+                    account_status=None,
+                    salesperson=None,
+                    product=None,
+                )
+            )
+
+        raise AssertionError(
+            f"Unexpected structured output model: {output_model}"
+        )
 
 @pytest.mark.asyncio
 async def test_postgres_checkpoint_survives_reconnection(
