@@ -94,3 +94,16 @@ class RevOpsQuestion(BaseModel):
             )
 
         return self
+
+class ContextualizedQuestion(BaseModel):
+
+    model_config = ConfigDict(
+        extra="forbid"
+    )
+
+    standalone_question: str = Field(
+        min_length=1,
+        max_length=2000,
+    )
+
+    is_follow_up: bool

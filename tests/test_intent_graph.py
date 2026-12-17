@@ -3,6 +3,7 @@ import pytest
 from app.agents.graphs.intent_graph import (
     build_day37_graph,
     create_initial_state,
+    classify_user_intent
 )
 
 
@@ -151,3 +152,24 @@ def test_execution_steps_show_selected_path(graph):
 def test_empty_question_is_rejected(graph):
     with pytest.raises(ValueError, match="Question cannot be empty"):
         graph.invoke(create_initial_state("   "))
+
+def test_hybrid_bookings_question():
+
+    result = classify_user_intent(
+        "Why did bookings decline and "
+        "what does the sales playbook recommend?"
+    )
+
+    assert result.intent == "bookings_analytics"
+
+    assert result.requires_knowledge is True
+
+def test_knowledge_only_question():
+
+    result = classify_user_intent(
+        "What does our discount approval policy say?"
+    )
+
+    assert result.intent == "knowledge_question"
+
+    assert result.requires_knowledge is True

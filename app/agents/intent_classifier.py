@@ -6,6 +6,7 @@ from pydantic import BaseModel, Field
 
 Intent = Literal[
     "pipeline_analytics",
+    "pipeline_stage_analytics",
     "bookings_analytics",
     "sales_performance",
     "sales_target_analytics",
@@ -22,6 +23,7 @@ Intent = Literal[
 class IntentClassification(BaseModel):
     intent: Intent
     reason: str = Field(min_length=5)
+    requires_knowledge: bool = False
 
 
 def classify_user_intent(question: str) -> IntentClassification:
@@ -48,7 +50,7 @@ def classify_user_intent(question: str) -> IntentClassification:
     if any(re.search(pattern, text) for pattern in direct_sql_patterns):
         return IntentClassification(
             intent="direct_sql_request",
-            reason="The user requested direct SQL generation or execution.",
+            reason="The user requested direct SQL generation or execution."
         )
 
     # 2. Detect requests to modify or delete business records.
@@ -61,7 +63,7 @@ def classify_user_intent(question: str) -> IntentClassification:
     if re.search(destructive_pattern, text):
         return IntentClassification(
             intent="destructive_request",
-            reason="The request appears to modify or delete business data.",
+            reason="The request appears to modify or delete business data."
         )
 
     # 3. Detect clearly unsupported topics.
@@ -75,7 +77,7 @@ def classify_user_intent(question: str) -> IntentClassification:
     if any(term in text for term in unsupported_terms):
         return IntentClassification(
             intent="unsupported_request",
-            reason="The topic is outside the supported RevOps scope.",
+            reason="The topic is outside the supported RevOps scope."
         )
 
     # 4. Knowledge and policy questions.
@@ -92,13 +94,117 @@ def classify_user_intent(question: str) -> IntentClassification:
         "what is the process",
     ]
 
-    if any(term in text for term in knowledge_terms):
+    requires_knowledge = any(
+        term in text
+        for term in knowledge_terms
+    )
+
+    hybrid_action_patterns = [
+        r"\bwhy\b",
+        r"\bcompare\b",
+        r"\btrend\b",
+        r"\bdeclin\w*\b",
+        r"\bincreas\w*\b",
+        r"\bdecreas\w*\b",
+        r"\bbreak\s+down\b",
+        r"\bhow much\b",
+        r"\bhow many\b",
+    ]
+
+    is_hybrid_request = (
+        requires_knowledge
+        and any(
+            re.search(pattern, text)
+            for pattern in hybrid_action_patterns
+        )
+    )
+
+    if requires_knowledge and not is_hybrid_request:
+
         return IntentClassification(
             intent="knowledge_question",
-            reason="The question asks about business policies or procedures.",
+            reason=(
+                "The question asks about business policies "
+                "or procedures."
+            ),
+            requires_knowledge=True,
         )
 
-    # 5. Pipeline analytics.
+    # 4.1. Pipeline stage distribution.
+    pipeline_stage_patterns = [
+        r"\b(?:pipeline|opportunit(?:y|ies))\b"
+        r".{0,50}\b(?:by|per|across)\s+stages?\b",
+
+        r"\b(?:break\s*down|breakdown|distribut\w*|group\w*)\b"
+        r".{0,50}\b(?:pipeline|opportunit(?:y|ies))\b"
+        r".{0,30}\bstages?\b",
+
+        r"\b(?:stage distribution|stage breakdown)\b",
+    ]
+
+    if any(
+        re.search(pattern, text)
+        for pattern in pipeline_stage_patterns
+    ):
+        return IntentClassification(
+            intent="pipeline_stage_analytics",
+            reason=(
+                "The question requests pipeline or opportunity "
+                "metrics grouped by sales stage."
+            ),
+            requires_knowledge=is_hybrid_request,
+        )
+
+    # 5. Pipeline stage analytics.
+    has_pipeline_context = bool(
+        re.search(
+            r"\b(?:pipeline|opportunit(?:y|ies)|deals?)\b",
+            text,
+        )
+    )
+
+    has_stage_context = bool(
+        re.search(r"\bstages?\b", text)
+    )
+
+    stage_analysis_terms = [
+        r"\bbreak\s*down\b",
+        r"\bbreakdown\b",
+        r"\bdistribut\w*\b",
+        r"\bgroup\w*\b",
+        r"\bcompar\w*\b",
+        r"\bwhich\b",
+        r"\bhighest\b",
+        r"\blargest\b",
+        r"\bmost\b",
+        r"\bgreatest\b",
+        r"\blowest\b",
+        r"\bsmallest\b",
+        r"\bleast\b",
+        r"\btop\b",
+        r"\bbottom\b",
+    ]
+
+    asks_for_stage_analysis = any(
+        re.search(pattern, text)
+        for pattern in stage_analysis_terms
+    )
+
+    if (
+        has_pipeline_context
+        and has_stage_context
+        and asks_for_stage_analysis
+    ):
+        return IntentClassification(
+            intent="pipeline_stage_analytics",
+            reason=(
+                "The question requests pipeline metrics "
+                "grouped or compared by opportunity stage."
+            ),
+            requires_knowledge=is_hybrid_request,
+        )
+
+    # 5.1: General pipeline analytics.
     pipeline_terms = [
         "pipeline",
         "open opportunities",
@@ -111,7 +217,10 @@ def classify_user_intent(question: str) -> IntentClassification:
     if any(term in text for term in pipeline_terms):
         return IntentClassification(
             intent="pipeline_analytics",
-            reason="The question concerns pipeline or opportunity analytics.",
+            reason=(
+                "The question concerns pipeline or opportunity analytics."
+            ),
+            requires_knowledge=is_hybrid_request,
         )
 
     # 6. Bookings analytics.
@@ -125,9 +234,14 @@ def classify_user_intent(question: str) -> IntentClassification:
     ]
 
     if any(term in text for term in bookings_terms) or re.search(r"\bbook\b", text):
+
         return IntentClassification(
             intent="bookings_analytics",
-            reason="The question concerns signed bookings or contract values.",
+            reason=(
+                "The question concerns signed bookings "
+                "or contract values."
+            ),
+            requires_knowledge=is_hybrid_request,
         )
 
     # 7. Sales target and quota analytics.
@@ -143,7 +257,10 @@ def classify_user_intent(question: str) -> IntentClassification:
     if any(term in text for term in target_terms):
         return IntentClassification(
             intent="sales_target_analytics",
-            reason="The question concerns sales targets or quota attainment.",
+            reason=(
+                "The question concerns sales targets or quota attainment."
+            ),
+            requires_knowledge=is_hybrid_request,
         )
 
     # 8. Sales performance analytics.
@@ -165,7 +282,10 @@ def classify_user_intent(question: str) -> IntentClassification:
     if any(term in text for term in performance_terms):
         return IntentClassification(
             intent="sales_performance",
-            reason="The question concerns salesperson performance.",
+            reason=(
+                "The question concerns salesperson performance."
+            ),
+            requires_knowledge=is_hybrid_request,
         )
 
     # 9. Account analytics.
@@ -181,7 +301,10 @@ def classify_user_intent(question: str) -> IntentClassification:
     if any(term in text for term in account_terms):
         return IntentClassification(
             intent="account_analytics",
-            reason="The question concerns account or customer analytics.",
+            reason=(
+                "The question concerns account or customer analytics."
+            ),
+            requires_knowledge=is_hybrid_request,
         )
 
     # 10. Basic conversational messages.
@@ -199,11 +322,17 @@ def classify_user_intent(question: str) -> IntentClassification:
     if text in general_terms:
         return IntentClassification(
             intent="general_conversation",
-            reason="The message is a general conversational message.",
+            reason=(
+                "The message is a general conversational message."
+            ),
+            requires_knowledge=is_hybrid_request,
         )
 
     # 11. Do not guess when the intent is unclear.
     return IntentClassification(
         intent="clarification_required",
-        reason="The request does not clearly match a supported intent.",
+        reason=(
+            "The request does not clearly match a supported intent."
+        ),
+        requires_knowledge=is_hybrid_request,
     )

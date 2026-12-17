@@ -15,7 +15,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     func,
-    true
+    true,
 )
 from datetime import date, datetime
 from sqlalchemy.orm import (
@@ -854,5 +854,45 @@ class BookingModel(Base):
     recorded_by: Mapped[UserModel] = relationship(
         back_populates="recorded_bookings",
         foreign_keys=[recorded_by_id]
+    )
+
+class ConversationModel(Base):
+
+    __tablename__ = "conversations"
+
+    __table_args__ = (
+        Index(
+            "ix_conversations_user_updated_at",
+            "user_id",
+            "updated_at",
+        ),
+    )
+
+    # Unique LangGraph thread identifier.
+    thread_id: Mapped[str] = mapped_column(
+        String(36),
+        primary_key=True,
+    )
+
+    # Authenticated employee who owns this conversation.
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey(
+            "users.user_id",
+            ondelete="RESTRICT",
+        ),
+        nullable=False,
+    )
+
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        nullable=False,
+    )
+
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        onupdate=func.now(),
+        nullable=False,
     )
 

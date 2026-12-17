@@ -3,6 +3,7 @@ from app.models.models import (
     ProductModel,
     MetricModel,
     UserModel,
+    ConversationModel,
     AccountModel,
     ContactModel,
     SalesActivityModel,

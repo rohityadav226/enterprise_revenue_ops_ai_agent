@@ -14,6 +14,9 @@ os.environ.setdefault(
     "test-only-secret-key-do-not-use-in-production-123456"
 )
 
+# Explicit automated test environment.
+os.environ["APP_ENV"] = "test"
+
 os.environ.setdefault("JWT_ALGORITHM", "HS256")
 os.environ.setdefault("ACCESS_TOKEN_EXPIRE_MINUTES", "30")
 

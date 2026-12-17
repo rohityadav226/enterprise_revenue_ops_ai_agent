@@ -197,9 +197,38 @@ GET_SALESPERSON_PERFORMANCE_TOOL = {
     "strict": True,
 }
 
+GET_PIPELINE_STAGE_DISTRIBUTION_TOOL = {
+    "type": "function",
+    "name": "get_pipeline_stage_distribution",
+    "description": (
+        "Retrieve open pipeline metrics grouped by sales opportunity stage. "
+        "Use this when the user asks to break down the pipeline by stage, "
+        "compare pipeline values across stages, or see opportunity "
+        "distribution by stage. Returns opportunity counts, pipeline value, "
+        "weighted pipeline, average probability, and percentage shares. "
+        "Optionally filter by region. Do not use for overall pipeline "
+        "totals alone or actual bookings."
+    ),
+    "parameters": {
+        "type": "object",
+        "properties": {
+            "region": {
+                "type": ["string", "null"],
+                "description": (
+                    "Optional sales region, such as North or South. "
+                    "Use null when no region is specified."
+                ),
+            }
+        },
+        "required": ["region"],
+        "additionalProperties": False,
+    },
+    "strict": True,
+}
 
 REVOPS_TOOLS = [
     GET_PIPELINE_OVERVIEW_TOOL,
+    GET_PIPELINE_STAGE_DISTRIBUTION_TOOL,
     GET_BOOKINGS_BY_MONTH_TOOL,
     GET_ACCOUNT_SUMMARIES_TOOL,
     GET_WIN_RATE_BY_OWNER_TOOL,

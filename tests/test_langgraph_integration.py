@@ -2,6 +2,7 @@ import pytest
 
 from app.agents.graphs import analytics_graph
 
+import app.agents.graphs.analytics_graph as graph_module
 
 @pytest.fixture
 def mock_executor(monkeypatch):
@@ -85,7 +86,9 @@ def mock_executor(monkeypatch):
         ),
     ],
 )
-def test_analytics_intent_executes_correct_tool(
+
+@pytest.mark.asyncio
+async def test_analytics_intent_executes_correct_tool(
     mock_executor,
     question,
     expected_intent,
@@ -97,7 +100,7 @@ def test_analytics_intent_executes_correct_tool(
 
     graph = analytics_graph.build_day38_graph(db)
 
-    result = graph.invoke(
+    result = await graph.ainvoke(
         analytics_graph.create_initial_state(
             question=question,
             tool_arguments=arguments,
@@ -114,7 +117,8 @@ def test_analytics_intent_executes_correct_tool(
     assert mock_executor[0]["db"] is db
 
 
-def test_destructive_request_does_not_execute_tool(
+@pytest.mark.asyncio
+async def test_destructive_request_does_not_execute_tool(
     mock_executor,
 ):
 
@@ -122,7 +126,7 @@ def test_destructive_request_does_not_execute_tool(
         db=object()
     )
 
-    result = graph.invoke(
+    result = await graph.ainvoke(
         analytics_graph.create_initial_state(
             "Delete the inactive accounts."
         )
@@ -133,7 +137,8 @@ def test_destructive_request_does_not_execute_tool(
     assert len(mock_executor) == 0
 
 
-def test_unsupported_request_does_not_execute_tool(
+@pytest.mark.asyncio
+async def test_unsupported_request_does_not_execute_tool(
     mock_executor,
 ):
 
@@ -141,7 +146,7 @@ def test_unsupported_request_does_not_execute_tool(
         db=object()
     )
 
-    result = graph.invoke(
+    result = await graph.ainvoke(
         analytics_graph.create_initial_state(
             "What is the weather tomorrow?"
         )
@@ -151,8 +156,8 @@ def test_unsupported_request_does_not_execute_tool(
     assert result["status"] == "unsupported"
     assert len(mock_executor) == 0
 
-
-def test_execution_trace_for_pipeline(
+@pytest.mark.asyncio
+async def test_execution_trace_for_pipeline(
     mock_executor,
 ):
 
@@ -160,7 +165,7 @@ def test_execution_trace_for_pipeline(
         db=object()
     )
 
-    result = graph.invoke(
+    result = await graph.ainvoke(
         analytics_graph.create_initial_state(
             question="Show me the North pipeline.",
             tool_arguments={"region": "North"},
@@ -168,7 +173,227 @@ def test_execution_trace_for_pipeline(
     )
 
     assert result["execution_steps"] == [
+        "contextualize_question",
         "normalize_question",
         "classify_intent",
         "execute_analytics_tool",
+        "finalize_response",
+    ]
+
+
+
+@pytest.mark.asyncio
+async def test_hybrid_request_executes_analytics_then_rag(
+    mock_executor,
+    monkeypatch,
+):
+
+    import app.agents.graphs.analytics_graph as graph_module
+
+    from app.services.rag.access_control import (
+        create_document_access_context,
+    )
+
+    async def fake_semantic_search(**kwargs):
+
+        return [
+            {
+                "chunk_id": "chunk-001",
+                "document_id": "sales-playbook",
+                "document_title": "Sales Playbook",
+                "version": "1",
+                "source_file": "sales_playbook.md",
+                "section_path": "Opportunity Management",
+                "content": (
+                    "Sales representatives should "
+                    "review stalled opportunities "
+                    "and conduct timely follow-ups."
+                ),
+            }
+        ]
+
+    async def fake_generate_hybrid_answer(**kwargs):
+
+        return {
+            "answer": (
+                "Bookings declined. The sales playbook "
+                "recommends reviewing stalled opportunities [A1] [S1]."
+            ),
+            "citations": [],
+            "source_ids": ["A1", "S1"],
+            "insufficient_evidence": False,
+            "analytics_tool": "get_bookings_by_month",
+            "retrieved_chunk_count": 1,
+            "generation": None,
+        }
+
+    monkeypatch.setattr(
+        graph_module,
+        "semantic_search",
+        fake_semantic_search,
+    )
+
+    monkeypatch.setattr(
+        graph_module,
+        "generate_hybrid_answer",
+        fake_generate_hybrid_answer,
+    )
+
+    access_context = create_document_access_context(
+        subject_id=101,
+        role_names=["revops_analyst"],
+    )
+
+    graph = graph_module.build_day38_graph(
+        db=object(),
+        embedding_service=object(),
+        access_context=access_context,
+        provider=object(),
+    )
+
+    result = await graph.ainvoke(
+        graph_module.create_initial_state(
+            question=(
+                "Why did bookings decline and "
+                "what does the sales playbook recommend?"
+            ),
+            tool_arguments={
+                "start_date": "2026-10-01",
+                "end_date": "2026-10-31",
+                "region": None,
+                "owner_id": None,
+            },
+        )
+    )
+
+    # Intent classification
+    assert result["intent"] == "bookings_analytics"
+    assert result["requires_knowledge"] is True
+
+    # Analytics execution
+    assert result["tool_name"] == "get_bookings_by_month"
+    assert result["analytics_result"]["test_result"] is True
+    assert len(mock_executor) == 1
+
+    # RAG retrieval
+    assert len(result["retrieved_chunks"]) == 1
+
+    # Hybrid answer generation
+    assert result["status"] == "completed"
+
+    assert result["rag_result"]["source_ids"] == [
+        "A1",
+        "S1",
+    ]
+
+    # Actual execution trace
+    assert result["execution_steps"] == [
+        "contextualize_question",
+        "normalize_question",
+        "classify_intent",
+        "execute_analytics_tool",
+        "retrieve_knowledge",
+        "generate_hybrid_answer",
+        "finalize_response",
+    ]
+@pytest.mark.asyncio
+async def test_knowledge_request_routes_directly_to_rag(
+    mock_executor,
+    monkeypatch,
+):
+
+    import app.agents.graphs.analytics_graph as graph_module
+
+    from app.services.rag.access_control import (
+        create_document_access_context,
+    )
+
+    async def fake_semantic_search(**kwargs):
+
+        return [
+            {
+                "chunk_id": "chunk-002",
+                "document_id": "pricing-policy",
+                "document_title": "Pricing and Discount Policy",
+                "version": "1",
+                "source_file": "pricing_and_discount_policy.md",
+                "section_path": "Discount Approvals",
+                "content": (
+                    "Discount approvals must follow "
+                    "the company's internal approval process."
+                ),
+            }
+        ]
+
+    async def fake_generate_grounded_answer(**kwargs):
+
+        return {
+            "answer": (
+                "Discount approvals must follow "
+                "the company's internal approval process [S1]."
+            ),
+            "citations": [],
+            "source_ids": ["S1"],
+            "insufficient_evidence": False,
+            "retrieved_chunk_count": 1,
+        }
+
+    monkeypatch.setattr(
+        graph_module,
+        "semantic_search",
+        fake_semantic_search,
+    )
+
+    monkeypatch.setattr(
+        graph_module,
+        "generate_grounded_answer",
+        fake_generate_grounded_answer,
+    )
+
+    access_context = create_document_access_context(
+        subject_id=101,
+        role_names=["revops_analyst"],
+    )
+
+    graph = graph_module.build_day38_graph(
+        db=object(),
+        embedding_service=object(),
+        access_context=access_context,
+        provider=object(),
+    )
+
+    result = await graph.ainvoke(
+        graph_module.create_initial_state(
+            question=(
+                "What does our discount approval policy say?"
+            )
+        )
+    )
+
+    # Intent classification
+    assert result["intent"] == "knowledge_question"
+    assert result["requires_knowledge"] is True
+
+    # Analytics must be skipped
+    assert result["analytics_result"] is None
+    assert len(mock_executor) == 0
+
+    # RAG retrieval
+    assert len(result["retrieved_chunks"]) == 1
+
+    # Grounded answer generation
+    assert result["status"] == "completed"
+
+    assert result["rag_result"]["source_ids"] == [
+        "S1"
+    ]
+
+    # Actual execution trace
+    assert result["execution_steps"] == [
+        "contextualize_question",
+        "normalize_question",
+        "classify_intent",
+        "retrieve_knowledge",
+        "generate_grounded_answer",
+        "finalize_response",
     ]

@@ -16,8 +16,10 @@ class GroundedAnswerOutput(BaseModel):
 
     source_ids: list[str] = Field(
         description=(
-            "The exact source IDs used in the answer. "
-            "Only use IDs supplied in the evidence."
+            "The exact evidence identifiers used in the answer. "
+            "Use A1 for analytics evidence and S1, S2, etc. "
+            "for retrieved document evidence. "
+            "Only use identifiers supplied in the prompt."
         )
     )
 

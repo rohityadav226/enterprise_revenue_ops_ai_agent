@@ -16,7 +16,7 @@ from pydantic import (
     model_validator,
 )
 from sqlalchemy.orm import Session
-
+from sqlalchemy import text
 from app.services import (
     account_analytics_service,
     booking_analytics_service,
@@ -75,7 +75,6 @@ class ScopedToolArguments(StrictToolArguments):
             )
 
         return value
-
 
 def validate_date_range(start_date, end_date):
 
@@ -355,6 +354,24 @@ def execute_revops_tool(
         result = pipeline_analytics_service.get_pipeline_overview(
             db=db,
             filters=filters,
+        )
+
+    # 1.1. Pipeline stage distribution
+    elif tool_name == "get_pipeline_stage_distribution":
+
+        validated_args = PipelineOverviewArguments.model_validate(
+            arguments
+        )
+
+        filters = OpportunityFilters(
+            region=validated_args.region
+        )
+
+        result = (
+            pipeline_analytics_service.get_pipeline_stage_distribution(
+                db=db,
+                filters=filters,
+            )
         )
 
     # 2. Actual bookings grouped by month
