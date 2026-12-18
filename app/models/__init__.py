@@ -7,6 +7,7 @@ from app.models.models import (
     AccountModel,
     ContactModel,
     SalesActivityModel,
+    SalesActivityProposalModel,
     SalesTargetModel,
     BookingModel,
     OpportunityModel,

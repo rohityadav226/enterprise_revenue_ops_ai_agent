@@ -6,7 +6,8 @@ from app.routers import (
     products,
     analytics,
     auth,
-    llm_router
+    llm_router,
+    proposals,
 )
 from contextlib import asynccontextmanager
 from app.services.llm.openai_provider import OpenAIProvider
@@ -82,6 +83,7 @@ app.include_router(customers.router)
 app.include_router(products.router)
 app.include_router(analytics.router)
 app.include_router(auth.router)
+app.include_router(proposals.router)
 
 
 

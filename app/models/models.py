@@ -25,6 +25,7 @@ from sqlalchemy.orm import (
 )
 from app.database import Base
 from decimal import Decimal
+from uuid import uuid4
 
 # Customer Table
 class CustomerModel(Base):
@@ -896,3 +897,158 @@ class ConversationModel(Base):
         nullable=False,
     )
 
+
+class SalesActivityProposalModel(Base):
+
+    __tablename__ = "sales_activity_proposals"
+
+    __table_args__ = (
+        CheckConstraint(
+            "activity_type IN ('call', 'email', 'meeting', 'demo', 'task')",
+            name="ck_sales_activity_proposal_type",
+        ),
+
+        CheckConstraint(
+            "status IN ('pending', 'approved', 'rejected')",
+            name="ck_sales_activity_proposal_status",
+        ),
+
+        CheckConstraint(
+            """
+            (
+                status = 'pending'
+                AND reviewed_by_id IS NULL
+                AND reviewed_at IS NULL
+                AND created_activity_id IS NULL
+            )
+            OR
+            (
+                status IN ('approved', 'rejected')
+                AND reviewed_by_id IS NOT NULL
+                AND reviewed_at IS NOT NULL
+            )
+            """,
+            name="ck_sales_activity_proposal_review",
+        ),
+
+        CheckConstraint(
+            """
+            (status = 'approved' AND created_activity_id IS NOT NULL)
+            OR
+            (status != 'approved' AND created_activity_id IS NULL)
+            """,
+            name="ck_sales_activity_proposal_activity_link",
+        ),
+
+        Index(
+            "ix_sales_activity_proposals_status_created",
+            "status",
+            "created_at",
+        ),
+
+        Index(
+            "ix_sales_activity_proposals_owner_status",
+            "owner_id",
+            "status",
+        ),
+
+        UniqueConstraint(
+            "created_activity_id",
+            name="uq_sales_activity_proposal_created_activity",
+        ),
+    )
+
+    proposal_id: Mapped[str] = mapped_column(
+        String(36),
+        primary_key=True,
+        default=lambda: str(uuid4()),
+    )
+
+    # Business references
+
+    account_id: Mapped[int] = mapped_column(
+        ForeignKey("accounts.account_id", ondelete="RESTRICT"),
+        nullable=False,
+    )
+
+    opportunity_id: Mapped[int | None] = mapped_column(
+        ForeignKey("opportunities.opportunity_id", ondelete="SET NULL"),
+        nullable=True,
+    )
+
+    contact_id: Mapped[int | None] = mapped_column(
+        ForeignKey("contacts.contact_id", ondelete="SET NULL"),
+        nullable=True,
+    )
+
+    owner_id: Mapped[int] = mapped_column(
+        ForeignKey("users.user_id", ondelete="RESTRICT"),
+        nullable=False,
+    )
+
+    # Proposal ownership and audit information
+
+    proposed_by_id: Mapped[int] = mapped_column(
+        ForeignKey("users.user_id", ondelete="RESTRICT"),
+        nullable=False,
+    )
+
+    reviewed_by_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.user_id", ondelete="RESTRICT"),
+        nullable=True,
+    )
+
+    # Proposed sales activity details
+
+    activity_type: Mapped[str] = mapped_column(
+        String(30),
+        nullable=False,
+    )
+
+    subject: Mapped[str] = mapped_column(
+        String(150),
+        nullable=False,
+    )
+
+    notes: Mapped[str | None] = mapped_column(
+        Text,
+        nullable=True,
+    )
+
+    due_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True,
+    )
+
+    # Approval lifecycle
+
+    status: Mapped[str] = mapped_column(
+        String(20),
+        nullable=False,
+        default="pending",
+        server_default=text("'pending'"),
+    )
+
+    decision_note: Mapped[str | None] = mapped_column(
+        Text,
+        nullable=True,
+    )
+
+    reviewed_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True,
+    )
+
+    created_activity_id: Mapped[int | None] = mapped_column(
+        ForeignKey(
+            "sales_activities.activity_id",
+            ondelete="RESTRICT",
+        ),
+        nullable=True,
+    )
+
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        server_default=func.now(),
+    )
