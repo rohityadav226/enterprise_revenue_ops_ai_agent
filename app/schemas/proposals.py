@@ -24,6 +24,17 @@ ProposalStatus = Literal[
     "rejected",
 ]
 
+class ProposalGenerationResponse(BaseModel):
+
+    model_config = ConfigDict(
+        extra="forbid"
+    )
+
+    message: str
+
+    proposal: SalesActivityProposalRead
+
+    execution_steps: list[str]
 
 class SalesActivityProposalCreate(BaseModel):
 
@@ -176,6 +187,93 @@ class SalesActivityProposalRejection(BaseModel):
         if len(value) < 3:
             raise ValueError(
                 "Rejection reason must contain at least 3 characters."
+            )
+
+        return value
+
+
+class ProposalGenerationRequest(BaseModel):
+
+    model_config = ConfigDict(
+        extra="forbid"
+    )
+
+    instruction: str = Field(
+        min_length=5,
+        max_length=2000,
+    )
+
+    account_id: int = Field(gt=0)
+
+    owner_id: int = Field(gt=0)
+
+    opportunity_id: int | None = Field(
+        default=None,
+        gt=0,
+    )
+
+    contact_id: int | None = Field(
+        default=None,
+        gt=0,
+    )
+
+
+class SalesActivityProposalDraft(BaseModel):
+
+    model_config = ConfigDict(
+        extra="forbid"
+    )
+
+    activity_type: ActivityType
+
+    subject: str = Field(
+        min_length=1,
+        max_length=150,
+    )
+
+    notes: str | None = Field(
+        description="Proposed activity notes, or null if unnecessary."
+    )
+
+    due_at: datetime | None = Field(
+        description=(
+            "Proposed timezone-aware due date and time. "
+            "Use null when the user has not provided enough "
+            "information to determine a due date."
+        )
+    )
+
+    @field_validator("subject", mode="before")
+    @classmethod
+    def normalize_subject(cls, value):
+
+        if isinstance(value, str):
+            value = value.strip()
+
+        return value
+
+    @field_validator("notes", mode="before")
+    @classmethod
+    def normalize_notes(cls, value):
+
+        if value is None:
+            return None
+
+        if isinstance(value, str):
+            value = value.strip()
+
+        return value or None
+
+    @field_validator("due_at")
+    @classmethod
+    def validate_due_at_timezone(cls, value):
+
+        if value is not None and (
+            value.tzinfo is None
+            or value.utcoffset() is None
+        ):
+            raise ValueError(
+                "due_at must include timezone information."
             )
 
         return value

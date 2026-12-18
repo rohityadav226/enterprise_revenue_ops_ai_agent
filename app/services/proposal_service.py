@@ -17,8 +17,9 @@ from app.models import (
 from app.schemas.proposals import (
     ProposalStatus,
     SalesActivityProposalCreate,
+    ProposalGenerationRequest
 )
-
+from zoneinfo import ZoneInfo
 
 # ---------------------------------------------------------
 # Service exceptions
@@ -224,6 +225,133 @@ def _validate_proposal_references(
 
     return owner
 
+
+BUSINESS_TIMEZONE = ZoneInfo("Asia/Kolkata")
+
+
+def get_proposal_generation_context(
+    db: Session,
+    request_data: ProposalGenerationRequest,
+    actor: UserModel,
+) -> dict:
+
+    _require_active_actor(actor)
+
+    account = db.get(
+        AccountModel,
+        request_data.account_id,
+    )
+
+    if account is None:
+        raise ProposalValidationError(
+            "The specified account does not exist."
+        )
+
+    owner = db.get(
+        UserModel,
+        request_data.owner_id,
+    )
+
+    if (
+        owner is None
+        or not owner.is_active
+        or owner.role != "sales_rep"
+    ):
+        raise ProposalValidationError(
+            "The assigned owner must be an active sales representative."
+        )
+
+    if not _can_create_for_owner(actor, owner):
+        raise ProposalPermissionError(
+            "You are not authorized to create a proposal "
+            "for this sales representative."
+        )
+
+    opportunity_context = None
+
+    if request_data.opportunity_id is not None:
+
+        opportunity = db.get(
+            OpportunityModel,
+            request_data.opportunity_id,
+        )
+
+        if (
+            opportunity is None
+            or opportunity.account_id != account.account_id
+            or opportunity.owner_id != owner.user_id
+        ):
+            raise ProposalValidationError(
+                "The selected opportunity is not valid "
+                "for this account and salesperson."
+            )
+
+        opportunity_context = {
+            "opportunity_name": opportunity.opportunity_name,
+            "stage": opportunity.stage,
+            "probability_pct": str(
+                opportunity.probability_pct
+            ),
+            "expected_close_date": (
+                opportunity.expected_close_date.isoformat()
+            ),
+        }
+
+    elif (
+        account.owner_id is not None
+        and account.owner_id != owner.user_id
+    ):
+        raise ProposalValidationError(
+            "The assigned salesperson does not own this account."
+        )
+
+    contact_context = None
+
+    if request_data.contact_id is not None:
+
+        contact = db.get(
+            ContactModel,
+            request_data.contact_id,
+        )
+
+        if (
+            contact is None
+            or contact.account_id != account.account_id
+        ):
+            raise ProposalValidationError(
+                "The selected contact does not belong to this account."
+            )
+
+        contact_context = {
+            "name": (
+                f"{contact.first_name} {contact.last_name}"
+            ),
+            "job_title": contact.job_title,
+        }
+
+    return {
+        "reference_datetime": (
+            datetime.now(BUSINESS_TIMEZONE).isoformat()
+        ),
+
+        "timezone": "Asia/Kolkata",
+
+        "account": {
+            "company_name": account.company_name,
+            "industry": account.industry,
+            "country": account.country,
+            "account_status": account.account_status,
+        },
+
+        "salesperson": {
+            "full_name": owner.full_name,
+            "region": owner.region,
+        },
+
+        "opportunity": opportunity_context,
+
+        "contact": contact_context,
+    }
 
 # ---------------------------------------------------------
 # Create proposal

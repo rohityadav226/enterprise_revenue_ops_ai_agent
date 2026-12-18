@@ -95,3 +95,33 @@ def test_reject_endpoint_requires_authentication(client):
     )
 
     assert response.status_code == 401
+
+def test_generate_proposal_requires_authentication(client):
+
+    response = client.post(
+        "/proposals/generate",
+        json={
+            "instruction": "Prepare a follow-up call.",
+            "account_id": 1,
+            "owner_id": 2,
+        },
+    )
+
+    assert response.status_code == 401
+
+def test_generate_proposal_rejects_extra_fields(client):
+
+    headers = register_and_login_analyst(client)
+
+    response = client.post(
+        "/proposals/generate",
+        headers=headers,
+        json={
+            "instruction": "Prepare a follow-up call.",
+            "account_id": 1,
+            "owner_id": 2,
+            "status": "approved",
+        },
+    )
+
+    assert response.status_code == 422

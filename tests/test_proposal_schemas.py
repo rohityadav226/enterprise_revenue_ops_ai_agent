@@ -11,6 +11,8 @@ from app.schemas.proposals import (
     SalesActivityProposalRead,
     SalesActivityProposalApproval,
     SalesActivityProposalRejection,
+    ProposalGenerationRequest,
+    SalesActivityProposalDraft
 )
 
 
@@ -162,3 +164,54 @@ def test_proposal_read_from_attributes():
     assert response.proposal_id == "proposal-123"
     assert response.status == "pending"
     assert response.created_activity_id is None
+
+def test_valid_proposal_generation_request():
+
+    request = ProposalGenerationRequest(
+        instruction="Prepare a follow-up call.",
+        account_id=1,
+        owner_id=2,
+        opportunity_id=10,
+    )
+
+    assert request.account_id == 1
+    assert request.owner_id == 2
+
+
+def test_generation_request_rejects_invalid_account_id():
+
+    with pytest.raises(ValidationError):
+
+        ProposalGenerationRequest(
+            instruction="Prepare a follow-up call.",
+            account_id=0,
+            owner_id=2,
+        )
+
+
+def test_valid_structured_proposal_draft():
+
+    draft = SalesActivityProposalDraft(
+        activity_type="call",
+        subject="Discuss CRM implementation",
+        notes="Review deployment timeline.",
+        due_at=datetime.fromisoformat(
+            "2027-01-15T10:00:00+05:30"
+        ),
+    )
+
+    assert draft.activity_type == "call"
+    assert draft.subject == "Discuss CRM implementation"
+
+
+def test_draft_rejects_unapproved_fields():
+
+    with pytest.raises(ValidationError):
+
+        SalesActivityProposalDraft(
+            activity_type="call",
+            subject="Follow up",
+            notes=None,
+            due_at=None,
+            status="approved",
+        )

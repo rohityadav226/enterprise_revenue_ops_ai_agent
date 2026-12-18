@@ -1,12 +1,11 @@
-
 from uuid import UUID
-
 from fastapi import (
     APIRouter,
     Depends,
     HTTPException,
     Query,
     status,
+    Request,
 )
 
 from sqlalchemy.orm import Session
@@ -20,6 +19,8 @@ from app.schemas.proposals import (
     SalesActivityProposalRead,
     SalesActivityProposalApproval,
     SalesActivityProposalRejection,
+    ProposalGenerationRequest,
+    ProposalGenerationResponse,
 )
 
 from app.services.proposal_service import (
@@ -34,7 +35,14 @@ from app.services.proposal_service import (
     ProposalConflictError,
     ProposalValidationError,
 )
+from app.agents.graphs.proposal_graph import (
+    build_proposal_graph,
+    create_proposal_initial_state,
+)
 
+from app.services.llm.openai_provider import (
+    LLMServiceError,
+)
 
 router = APIRouter(
     prefix="/proposals",
@@ -224,3 +232,58 @@ def reject_sales_activity_proposal(
 
     except ProposalServiceError as exc:
         handle_proposal_error(exc)
+
+
+@router.post(
+    "/generate",
+    response_model=ProposalGenerationResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+async def generate_sales_activity_proposal(
+    payload: ProposalGenerationRequest,
+    request: Request,
+    db: Session = Depends(get_db),
+    current_user=Depends(get_current_user),
+):
+
+    provider = request.app.state.llm_provider
+
+    graph = build_proposal_graph(
+        db=db,
+        provider=provider,
+        actor=current_user,
+    )
+
+    initial_state = create_proposal_initial_state(
+        payload
+    )
+
+    try:
+
+        result = await graph.ainvoke(
+            initial_state
+        )
+
+        proposal = get_proposal(
+            db=db,
+            proposal_id=result["proposal_id"],
+            actor=current_user,
+        )
+
+        return {
+            "message": result["response_message"],
+            "proposal": proposal,
+            "execution_steps": result["execution_steps"],
+        }
+
+    except ProposalServiceError as exc:
+        handle_proposal_error(exc)
+
+    except LLMServiceError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail=(
+                "Proposal draft generation failed. "
+                "No proposal was created."
+            ),
+        ) from exc
